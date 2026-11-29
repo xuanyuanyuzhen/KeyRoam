@@ -5,7 +5,8 @@
 :root[data-desktop-mode="bookmark"] .desktop-bookmark {
   display: block; position: fixed; inset: 0; width: 100vw; height: 100vh;
   border: 0; border-radius: 6px 0 0 0; padding: 0 0 10px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
+  /* Expose only the left half; the opposite tail continues beyond the screen edge. */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%);
   background: linear-gradient(165deg, #b6ebdf, #aaa7d2 60%, #e0c1ab); color: #182d30;
   font-size: 18px; font-weight: 650; opacity: .38;
   transition: opacity 140ms ease; white-space: nowrap;

@@ -20,3 +20,9 @@
 - 最终证据：output/bookmark-refinement/results.json、bookmark-idle.png、bookmark-hover.png、settings.png；中途用户退出测试实例另记interrupted-by-user-exit.json。该目录failure.json保留中断诊断，不当成最终结果。memory.csv未按独立资源试验控制，不能用于新旧占用比较。
 - `node scripts/test-management.mjs`在最终修复构建再次PASS，覆盖三入口互通、改密、取消及恢复。51项核心测试、6项Rust测试、类型/lint及release构建通过。
 - 待人工：用户截图工具触发场景、托盘菜单、真实Windows登录、跨屏/DPI和长期驻留；本轮不把这些写成已验收。TASK-010保留IN_PROGRESS。
+
+## R-024 边缘露出样式（2026-11-29）
+
+用户澄清希望书签仍保持当前样式，但右端藏起，看起来像长书签只露出一截。轮廓改为仅绘制左半段、底部斜边延伸到屏幕右缘，展开宽度由88减为64逻辑像素；收起36×72和500ms交互保持。
+
+`pnpm build:desktop`成功；`KEYROAM_BOOKMARK_OUTPUT=output/bookmark-edge node scripts/test-bookmark.mjs` PASS，控制台0。实际原生边界收起2524～2560、伸出2496～2560，截图确认Key完整、右尾角隐藏；短悬停取消、收回/点击、外部降层恢复、反复收起、尺寸恢复、单WebView、65秒锁定、设置/冷启动均通过。证据output/bookmark-edge/results.json及bookmark-idle/hover.png；不把memory.csv作为新资源验收。人工边界沿用上节。

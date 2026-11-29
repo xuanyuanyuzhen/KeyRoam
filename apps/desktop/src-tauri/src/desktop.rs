@@ -102,7 +102,7 @@ pub fn peek(window: &WebviewWindow, extended: bool) -> tauri::Result<bool> {
         return Ok(false);
     }
     if let Some(anchor) = state.anchor.lock().unwrap().as_ref() {
-        let width = ((if extended { 88.0 } else { 36.0 }) * anchor.scale).round() as u32;
+        let width = ((if extended { 64.0 } else { 36.0 }) * anchor.scale).round() as u32;
         let height = (72.0 * anchor.scale).round() as u32;
         window.set_size(PhysicalSize::new(width, height))?;
         window.set_position(PhysicalPosition::new(
