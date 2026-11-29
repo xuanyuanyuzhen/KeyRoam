@@ -9,10 +9,10 @@
 
 | 产物 | 当前字节数（含第三方说明） |
 | --- | ---: |
-| 桌面程序本体 | 3,405,312 |
-| 扩展zip | 224,123 |
-| 桌面便携zip | 1,551,459 |
-| NSIS目录安装器 | 1,189,709 |
+| 桌面程序本体 | 3,408,384 |
+| 扩展zip | 224,155 |
+| 桌面便携zip | 1,553,641 |
+| NSIS目录安装器 | 1,190,851 |
 
 摘要唯一入口release/0.1.0-preview/SHA256.json。WebView2共用运行时不计入本体体积，缺运行时离线环境未测。没有签名、商店提交或对外发布。附JS与锁定Rust包的许可证文件/清单（Rust清单包含构建和非当前平台依赖的超集），项目自身开源LICENSE未选择。
 
@@ -21,6 +21,8 @@
 最终安装复测第一次在page.reload等待load时30秒超时；记录final-retest-first-failure.json。加入诊断后的复跑通过，未能复现/确定根因；随后测试改为等待实际解锁首屏再重载，最终安装/升级/解锁/退出/卸载全部PASS，导航记录保存于results.json。没有改生产程序或吞掉超时来使测试通过。
 
 ## 内存优先优化及口径
+
+本节资源矩阵和后面的日常延迟均在R-021浮签修复前测得；最新交付二进制没有重测这组资源数值。output/bookmark-refinement/memory.csv不用于新旧资源结论，不能声称本轮浮签变小就更省内存。
 
 用户R-018未接受候选阈值。保持Argon2id v19/p1/64MiB/3次/32字节；桌面由WASM临时Worker改为原生Rust，独立向量、三端互通、改密/取消全部通过。背景静态色彩渐变、流光限顶部细线，保留玻璃。WebView2 LOW提示主要降低工作集，不能当私有内存已经回收。
 
@@ -66,7 +68,7 @@ chrono来自serde_with的可选依赖；当前Windows normal/build依赖树无ch
 
 ## 日常操作时序与延迟
 
-`node scripts/test-action-latency.mjs`三宿主PASS。此测试首次发现导入确认框先关闭、列表稍后刷新会覆盖立即输入的搜索；现在保持确认框至刷新完成。相同失败流程在Chrome/Edge/桌面全部通过，失败记录未删除。新二进制SHA256为3163ff3473c04da0454681ac51620c6d323e7180d238f0c0c9dd6adfbb96a815。
+`node scripts/test-action-latency.mjs`三宿主PASS。此测试首次发现导入确认框先关闭、列表稍后刷新会覆盖立即输入的搜索；现在保持确认框至刷新完成。相同失败流程在Chrome/Edge/桌面全部通过，失败记录未删除。该轮二进制SHA256为3163ff3473c04da0454681ac51620c6d323e7180d238f0c0c9dd6adfbb96a815，现已由下述R-021修复包替代。
 
 以下为1000条库、1次预热后5次的中位数/最大值（ms），包括自动化点击、等待和本机下载保存开销；复制为实际写剪贴板后的UI成功反馈，不读取剪贴板；导入是同一1000条文件的重复导入，无新增/冲突，不能当首次批量新增的耗时。
 
@@ -83,6 +85,8 @@ chrono来自serde_with的可选依赖；当前Windows normal/build依赖树无ch
 修复后`test-management.mjs`完整三端互通/改密/取消/恢复再次PASS，`test-install.mjs`对最终新二进制安装/升级/解锁/退出/卸载再次PASS。最新存储扫描523个专用IDB/vault文件，7种假密码特征0命中，见output/integration/storage-scan.json；不含个人profile且不是形式化保密证明。
 
 ## 仍待验收
+
+2026-11-29 R-021交付追加：短浮签/500ms悬停/置顶及尺寸恢复通过TASK-010回归，三端test-management再次PASS。原路径exe更新为SHA256 d36262eb8ea1dfbbe4e8ba290cedd08ddbe094e02268839c0250c2a8045999cd。test-install对该新包安装/升级/独立向量解锁/退出/卸载保留库全部PASS，output/install/results.json与package-check.json为最新。更新前后现有用户数据目录文件大小/修改时间一致，只核对元数据、未读取真实库内容；zip白名单与逐字节核对通过。用户截图工具触发的消失仍需手动复试。
 
 - 原生托盘右键退出、开机自启的真实Windows登录、浮签位置和置顶体验；自动网址识别按用户答复延后。
 - Chrome/Edge原生可选权限允许/拒绝/撤销，完整假数据用户流程与玻璃外观。

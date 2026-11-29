@@ -1,0 +1,55 @@
+param([int]$ProcessId, [long]$Handle = 0, [ValidateSet('Read','Close','Minimize','Maximize','LowerAndCover')][string]$Action = 'Read')
+$ErrorActionPreference = 'Stop'
+$testRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\.test-data')) + '\'
+$process = Get-Process -Id $ProcessId
+if (!$process.Path.StartsWith($testRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Only isolated KeyRoam test processes may be probed.' }
+if (!$Handle) { $Handle = $process.MainWindowHandle.ToInt64() }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class BookmarkWindow {
+ [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+ [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint process);
+ [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
+ [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+ [DllImport("user32.dll")] public static extern IntPtr GetWindowLongPtr(IntPtr h, int index);
+ [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int command);
+ [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint message, IntPtr w, IntPtr l);
+ [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int width, int height, uint flags);
+}
+'@
+[uint32]$owner = 0
+[void][BookmarkWindow]::GetWindowThreadProcessId([IntPtr]$Handle, [ref]$owner)
+if ($owner -ne $ProcessId) { throw 'Window does not belong to the isolated test process.' }
+$rect = New-Object BookmarkWindow+Rect
+[void][BookmarkWindow]::GetWindowRect([IntPtr]$Handle, [ref]$rect)
+switch ($Action) {
+ 'Close' { [void][BookmarkWindow]::PostMessage([IntPtr]$Handle, 16, [IntPtr]::Zero, [IntPtr]::Zero) }
+ 'Minimize' { [void][BookmarkWindow]::ShowWindowAsync([IntPtr]$Handle, 6) }
+ 'Maximize' { [void][BookmarkWindow]::ShowWindowAsync([IntPtr]$Handle, 3) }
+ 'LowerAndCover' {
+   Add-Type -AssemblyName System.Windows.Forms
+   $cover = New-Object Windows.Forms.Form
+   $cover.Text = 'KeyRoam isolated occlusion test'
+   $cover.StartPosition = 'Manual'
+   $cover.Bounds = New-Object Drawing.Rectangle(($rect.Left - 30),($rect.Top - 30),160,160)
+   $cover.TopMost = $true
+   # Reproduce external z-order drift; the app must repair native window order without polling.
+   [void][BookmarkWindow]::SetWindowPos([IntPtr]$Handle, [IntPtr](-2), 0, 0, 0, 0, 19)
+   $timer = New-Object Windows.Forms.Timer
+   $timer.Interval = 700
+   $timer.Add_Tick({ $timer.Stop(); $cover.Close() })
+   $cover.Add_Shown({ $timer.Start() })
+   [void]$cover.ShowDialog()
+   $timer.Dispose(); $cover.Dispose()
+ }
+}
+[void][BookmarkWindow]::GetWindowRect([IntPtr]$Handle, [ref]$rect)
+[pscustomobject]@{
+ Handle = $Handle; Visible = [BookmarkWindow]::IsWindowVisible([IntPtr]$Handle)
+ Minimized = [BookmarkWindow]::IsIconic([IntPtr]$Handle); Maximized = [BookmarkWindow]::IsZoomed([IntPtr]$Handle)
+ Topmost = (([BookmarkWindow]::GetWindowLongPtr([IntPtr]$Handle, -20).ToInt64() -band 8) -ne 0)
+ Left = $rect.Left; Top = $rect.Top; Right = $rect.Right; Bottom = $rect.Bottom
+} | ConvertTo-Json -Compress

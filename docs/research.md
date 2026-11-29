@@ -1,8 +1,8 @@
 # KeyRoam 前期调研
 
-- 版本：v0.3；日期：2026-11-29（Asia/Shanghai）；基线：KR-PLAN-2026-11-29。
+- 版本：v0.4；日期：2026-11-29（Asia/Shanghai）；基线：KR-PLAN-2026-11-29。
 - 适用范围：Chrome/Edge Manifest V3、Tauri 2 Windows、候选 libsodium.js；不是运行验收报告。
-- 方法：web 工具未返回可用正文或引用 ID，改用 PowerShell `Invoke-WebRequest` / `Invoke-RestMethod` 只读访问官方文档、上游 GitHub API/源码及 npm 元数据。未安装依赖，未访问真实账号。
+- 方法：web 工具未返回可用正文或引用 ID，改用 PowerShell `Invoke-WebRequest` / `Invoke-RestMethod` 只读访问官方文档、上游 GitHub API/源码及 npm 元数据。新框架复评未安装额外依赖，未访问真实账号；原工程的安装与运行状态见WORKLOG。
 - 以下结果均为**静态审阅**；“官方支持某能力”不表示 KeyRoam 已在实际宿主中验证通过。前面对话中失效的网页引用不作为证据，以下实际 URL 是核对入口。
 
 ## R-001：当前标签页识别与按站记录需要不同权限生命周期
@@ -105,6 +105,28 @@
 - 动态注册、权限撤销与当前已注入脚本不是同一步；关闭记录还需停观察/清候选、后台再次拒绝提交。消息认证不能只看 extension ID：内容脚本和可信管理页来源应区分，具体路径/文档校验见 C-007。
 - 验证边界：官方页面静态核对；未运行授权、撤销、跳转竞争或脚本隔离测试。
 
-## 尚未核实或未运行
+## R-014：WebView2运行成本与外观的区别
+
+- 官方来源：[WebView2进程模型](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-model)。2026-11-29只读HTTP取得正文，说明进程组含browser、一个或多个renderer及GPU等辅助进程；仅隐藏窗口不是销毁controller。
+- 项目源码：apps/desktop/src-tauri/src/main.rs创建WebviewWindow，client.ts持有TS Vault，packages/crypto/src/envelope.ts调用WebCrypto；外观由packages/ui的HTML/CSS负责。
+- 推断：无WebView路线能去除这组浏览器依赖，但无法从官方进程模型推算本项目的节省数值；完整资源见validation/TASK-009.md，不能用磁盘上exe小就推断常驻小。
+
+## R-015：Rust调用Win32
+
+- 官方来源：[Microsoft windows-rs](https://github.com/microsoft/windows-rs)、[官方API文档](https://microsoft.github.io/windows-docs-rs/doc/windows/)。2026-11-29只读HTTP核对，微软维护的Rust绑定覆盖Windows API，包括UI和原始绑定；本项目已锁定windows-sys 0.61.2与windows-core 0.62.2。
+- 适用性：可保留Rust工具链，使用Win32窗口/系统控件及托盘；API绑定不等于完整UI框架，需自行组织布局/主题/DPI与生命周期。没有运行新的完整原生UI原型，不宣称资源达标。
+
+## R-016：Slint与WPF替代路线
+
+- 官方来源：[Slint后端/渲染器](https://docs.slint.dev/latest/docs/slint/guide/backends-and-renderers/backends_and_renderers/)、[Slint许可](https://slint.dev/license.html)、[Microsoft WPF Overview](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/overview/)。2026-11-29只读HTTP核对。
+- Slint有独立软件渲染器（无GPU加速）及其他后端选项，适合作为无浏览器的现代UI候选；许可有GPLv3、Royalty-Free及商业方案，选择前需按实际分发方式核对条款，不把它写成无条件MIT项目。未选版本、未安装/付费、未运行。
+- WPF是.NET上的Windows矢量UI框架，可利用图形硬件，未嵌入WebView的应用不需要WebView2；引入.NET的分发成本和资源仍需测试。静态事实不能代替KeyRoam内存测试。
+- 本轮web工具未返回正文/引用ID；上述证据由官方HTTP读取取得，未生成不存在的网页引文。
+
+## 验证边界（当前）
+
+R-001～R-013保留最初规划调研时的事实与未验证状态；之后TASK-001～008及部分009/010已有真实运行证据，不能继续把整个项目写为“无代码/无构建/无测试”。当前任务与未覆盖项以tasks.md、validation和WORKLOG为准。R-014～R-016仅为框架复评；替代原型未运行。
+
+## 首次调研时尚未核实或未运行（历史）
 
 性能、真实两端互通、操作系统锁定事件、网站表单覆盖、安装/卸载行为、最低浏览器版本和目标地区发布渠道均未运行验证。当前没有产品代码、构建命令、测试命令或产品包。[test-plan.md](test-plan.md) 定义验证方法，[tasks.md](tasks.md) 管理执行状态；调研不是验收。web 工具本轮再次没有返回可用内容/引用 ID，上述来源仍以实际只读 HTTP 获取为证据，未伪造网页引用。

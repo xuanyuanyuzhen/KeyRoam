@@ -37,6 +37,11 @@ fn desktop_expand(window: tauri::WebviewWindow) -> store::StoreResult<()> {
     desktop::expand(&window).map_err(|_| "IO_FAILED")
 }
 #[tauri::command]
+fn desktop_peek(window: tauri::WebviewWindow, extended: bool) -> store::StoreResult<bool> {
+    trusted(&window)?;
+    desktop::peek(&window, extended).map_err(|_| "IO_FAILED")
+}
+#[tauri::command]
 fn desktop_ready(window: tauri::WebviewWindow) -> store::StoreResult<bool> {
     trusted(&window)?;
     if std::env::args().any(|arg| arg == "--bookmark") {
@@ -239,10 +244,12 @@ fn main() {
                 _instance: instance,
             });
             app.manage(desktop::Desktop::new(root.clone()));
-            tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-                .data_directory(root.join("webview2"))
-                .on_navigation(trusted_url)
-                .build()?;
+            let window =
+                tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                    .data_directory(root.join("webview2"))
+                    .on_navigation(trusted_url)
+                    .build()?;
+            desktop::watch_bookmark(&window)?;
             desktop::tray(app)?;
             Ok(())
         })
@@ -290,6 +297,7 @@ fn main() {
             cancel_derivation,
             desktop_settings,
             desktop_expand,
+            desktop_peek,
             desktop_ready
         ])
         .run(tauri::generate_context!())

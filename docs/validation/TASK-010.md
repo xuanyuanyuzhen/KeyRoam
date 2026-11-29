@@ -10,3 +10,13 @@
 未覆盖：原生系统托盘菜单的人工鼠标操作、实际Windows登录、跨显示器/不同DPI移动和长期驻留。computer-use规则禁止代理操作密码管理器，未用其他UI自动化绕过其原生菜单边界。托盘代码/菜单已编译并随真实进程创建，但不把代码存在当菜单点击验收。
 
 实现已完成并通过以上自动验证，任务暂保留IN_PROGRESS，原生托盘交互和用户体验验收后才能关闭。后续用户手动核对：右键托盘“退出 KeyRoam”确实关闭；开启/关闭自启、注销登录后行为正确；书签位置/透明度/置顶是否合适。
+
+## R-021 浮签修复回归（2026-11-29）
+
+- 旧用户窗口只读检查显示Visible=true、未最小化且在屏幕内，但原生WS_EX_TOPMOST丢失。新断言在旧exe上真实FAIL，见output/bookmark-regression-before/failure.json；这支持“可能被遮挡”的原因，未复现用户截图工具完整操作。
+- 浮签改为36×72逻辑尺寸，连续悬停500ms向左扩为88×72，K变Key，保留左上6px圆角及底部凹口。移出取消/收回，原生窗口跟随宽度，不留下大块透明区域拦截鼠标。
+- 首次只在显示/焦点事件重置置顶的修复仍未通过外部降层反例；最终用Windows WM_WINDOWPOSCHANGED核对并恢复真实TOPMOST，无轮询且不抢焦点。最小化收起前先恢复，避免保存过小尺寸。
+- 最终 `node scripts/test-bookmark.mjs` PASS（会话26021，退出0）：36×72至88×72，右边缘2560不变；200ms不提前展开、短悬停取消；外部降低层级并用自建窗口遮挡后仍可见且置顶；4次收起/展开含最大化/最小化且恢复宽度正常；单WebView、清明文DOM、65秒自动锁定、设置/冷启动/退出均通过，控制台0。
+- 最终证据：output/bookmark-refinement/results.json、bookmark-idle.png、bookmark-hover.png、settings.png；中途用户退出测试实例另记interrupted-by-user-exit.json。该目录failure.json保留中断诊断，不当成最终结果。memory.csv未按独立资源试验控制，不能用于新旧占用比较。
+- `node scripts/test-management.mjs`在最终修复构建再次PASS，覆盖三入口互通、改密、取消及恢复。51项核心测试、6项Rust测试、类型/lint及release构建通过。
+- 待人工：用户截图工具触发场景、托盘菜单、真实Windows登录、跨屏/DPI和长期驻留；本轮不把这些写成已验收。TASK-010保留IN_PROGRESS。

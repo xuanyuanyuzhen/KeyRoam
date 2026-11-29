@@ -6,24 +6,30 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { isolatedDesktop } from './isolated-desktop.mjs';
 
-const root = path.resolve(import.meta.dirname, '..'), output = path.join(root, 'output/bookmark');
+const root = path.resolve(import.meta.dirname, '..'), output = path.join(root, process.env.KEYROAM_BOOKMARK_OUTPUT || 'output/bookmark-refinement');
 await mkdir(output, { recursive: true });
-const exe = await isolatedDesktop(root, '.tools/artifacts/keyroam.exe', 'bookmark', { resident: true });
+const exe = await isolatedDesktop(root, process.env.KEYROAM_BOOKMARK_ARTIFACT || '.tools/artifacts/keyroam.exe', 'bookmark', { resident: true });
 const directory = path.dirname(exe), vaultFolder = path.join(directory, 'keyroam-data/vault');
 await mkdir(vaultFolder, { recursive: true });
 await copyFile(path.join(root, '.test-data/scale/1000.keyroam'), path.join(vaultFolder, 'current'));
 const stage = path.join(output, 'stage'), stop = path.join(output, `stop-${Date.now()}`), csv = path.join(output, 'memory.csv');
-let app, browser, sampler;
+let app, browser, sampler, handle, page;
 const errors = [];
+const nativeStates = [];
 async function launch(args = []) {
   app = spawn(exe, args, { windowsHide: true, stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=19713' } });
   for (let i = 0; i < 60; i++) { try { browser = await chromium.connectOverCDP('http://127.0.0.1:19713'); break; } catch { await delay(300); } }
   assert.ok(browser); const page = browser.contexts()[0].pages()[0];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  handle = undefined;
   return page;
 }
-const close = () => execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid}).CloseMainWindow()`], { windowsHide: true });
+function native(action = 'Read') {
+  const result = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-File', path.join(root, 'scripts/bookmark-window.ps1'), '-ProcessId', String(app.pid), '-Handle', String(handle ?? 0), '-Action', action], { windowsHide: true, encoding: 'utf8' }));
+  handle = result.Handle; nativeStates.push({ action, ...result }); return result;
+}
+const close = () => native('Close');
 async function settings(page, policy) {
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByLabel('点击窗口关闭按钮').selectOption(policy);
@@ -33,7 +39,7 @@ async function settings(page, policy) {
   await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click();
 }
 try {
-  let page = await launch();
+  page = await launch();
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
   await page.getByLabel('主密码', { exact: true }).fill('scale test only master passphrase');
   await page.getByRole('button', { name: '解锁', exact: true }).click();
@@ -51,16 +57,48 @@ try {
   assert.equal(app.exitCode, null);
   assert.equal(await page.locator('.account-detail input').count(), 0);
   assert.equal(browser.contexts()[0].pages().length, 1);
+  const firstNative = native();
+  assert.ok(firstNative.Visible && !firstNative.Minimized && firstNative.Topmost, 'Collapsed bookmark must be visible and natively topmost');
+  native('LowerAndCover');
+  const afterCover = native();
+  assert.ok(afterCover.Visible && !afterCover.Minimized && afterCover.Topmost, 'External z-order drift and focus loss must not leave bookmark covered');
+  if (process.env.KEYROAM_BOOKMARK_REPRO_ONLY) {
+    await writeFile(path.join(output, 'regression.json'), JSON.stringify({ firstNative, afterCover }, null, 2));
+    console.log('PASS: native bookmark survives external z-order drift');
+    process.exitCode = 0;
+  } else {
   const width = await page.evaluate(() => innerWidth);
   assert.ok(width >= 24 && width <= 60, 'Bookmark must remain a narrow clickable strip at host DPI');
-  await page.mouse.move(0, 0); await delay(200);
+  assert.ok(await page.evaluate(() => document.documentElement.clientHeight) <= 80, 'Bookmark is shorter than the previous 108px window');
+  await page.mouse.move(-1, -1); await delay(200);
   const idleOpacity = await page.locator('.desktop-bookmark').evaluate(e => Number(getComputedStyle(e).opacity));
   await page.screenshot({ path: path.join(output, 'bookmark-idle.png'), omitBackground: true });
-  await page.getByRole('button', { name: '展开 KeyRoam' }).hover(); await delay(200);
+  const bookmark = page.getByRole('button', { name: '展开 KeyRoam' });
+  await bookmark.hover(); await delay(200);
+  assert.equal(await bookmark.textContent(), 'K', 'Passing over the bookmark must not extend it early');
+  await page.mouse.move(-1, -1); await delay(500);
+  assert.equal(await bookmark.textContent(), 'K', 'Leaving before 500ms cancels extension');
+  await bookmark.hover(); await page.waitForFunction(() => document.querySelector('.desktop-bookmark')?.textContent === 'Key'); await delay(180);
   const hoverOpacity = await page.locator('.desktop-bookmark').evaluate(e => Number(getComputedStyle(e).opacity));
   assert.ok(hoverOpacity > idleOpacity);
+  const extendedNative = native();
+  assert.ok(extendedNative.Right - extendedNative.Left > firstNative.Right - firstNative.Left, 'Hover must extend the actual native window to the left');
+  assert.equal(extendedNative.Right, firstNative.Right);
+  assert.equal(extendedNative.Bottom - extendedNative.Top, firstNative.Bottom - firstNative.Top);
+  assert.ok(await bookmark.evaluate(e => Number.parseFloat(getComputedStyle(e).borderTopLeftRadius)) >= 5);
   await page.screenshot({ path: path.join(output, 'bookmark-hover.png'), omitBackground: true });
-  await page.mouse.move(0, 0); await writeFile(stage, 'bookmark-idle'); await delay(65000);
+  await page.mouse.move(-1, -1); await page.waitForFunction(() => document.querySelector('.desktop-bookmark')?.textContent === 'K');
+  for (let cycle = 0; cycle < 4; cycle++) {
+    await bookmark.click(); await page.getByRole('button', { name: '设置', exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => innerWidth) >= 600, 'Expanding restores a usable main window, including after minimizing');
+    if (cycle === 1) { native('Maximize'); await delay(150); }
+    if (cycle === 2) { native('Minimize'); await delay(150); }
+    close(); await bookmark.waitFor();
+    const bounds = native();
+    assert.ok(bounds.Visible && !bounds.Minimized && !bounds.Maximized && bounds.Topmost, 'Repeated close from normal/maximized/minimized remains visible');
+    assert.ok(bounds.Right > bounds.Left && bounds.Bottom > bounds.Top);
+  }
+  await page.mouse.move(-1, -1); await writeFile(stage, 'bookmark-idle'); await delay(65000);
   await page.getByRole('button', { name: '展开 KeyRoam' }).click();
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
   assert.ok(await page.evaluate(() => innerWidth) >= 380);
@@ -79,6 +117,12 @@ try {
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
   close(); for (let i = 0; i < 50 && app.exitCode === null; i++) await delay(200); assert.equal(app.exitCode, 0);
   assert.deepEqual(errors, []);
-  await writeFile(path.join(output, 'results.json'), JSON.stringify({ result: 'PASS', defaultCloseToBookmark: true, singleWebview: true, noPlaintextDomWhileCollapsed: true, idleOpacity, hoverOpacity, realOneMinuteLockInBookmark: true, directExitPreferencePersists: true, startupArgumentStartsCollapsedAndLocked: true, loginAutostartDefaultsOff: true, nativeTrayMenuClick: 'MANUAL', realWindowsLogin: 'NOT_RUN', errors, directory }, null, 2));
+  await writeFile(path.join(output, 'results.json'), JSON.stringify({ result: 'PASS', defaultCloseToBookmark: true, singleWebview: true, noPlaintextDomWhileCollapsed: true, firstNative, afterCover, extendedNative, hoverDelay500ms: true, repeatedCollapse: true, idleOpacity, hoverOpacity, realOneMinuteLockInBookmark: true, directExitPreferencePersists: true, startupArgumentStartsCollapsedAndLocked: true, loginAutostartDefaultsOff: true, nativeTrayMenuClick: 'MANUAL', userScreenshotTool: 'NOT_RUN', realWindowsLogin: 'NOT_RUN', errors, directory }, null, 2));
   console.log('PASS: real close → bookmark → timed lock → expand, single WebView, settings/exit, cold startup');
-} finally { await writeFile(stop, 'stop'); if (browser) await browser.close().catch(() => {}); if (app?.exitCode === null) app.kill(); }
+  }
+} catch (error) {
+  const viewport = await page?.evaluate(() => ({ width: innerWidth, height: document.documentElement.clientHeight })).catch(() => undefined);
+  await page?.screenshot({ path: path.join(output, 'failure.png'), omitBackground: true }).catch(() => {});
+  await writeFile(path.join(output, 'failure.json'), JSON.stringify({ error: String(error), nativeStates, viewport, errors, directory }, null, 2));
+  throw error;
+} finally { await writeFile(stop, 'stop'); if (browser) await browser.close().catch(() => {}); if (app?.exitCode === null) app.kill(); if (sampler?.exitCode === null) await new Promise(resolve => sampler.once('exit', resolve)); }
