@@ -1,0 +1,8 @@
+{
+  "name": "@keyroam/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": { "@keyroam/core": "workspace:*", "@keyroam/crypto": "workspace:*", "@keyroam/vault": "workspace:*", "@keyroam/ui": "workspace:*" }
+}

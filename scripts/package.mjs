@@ -1,0 +1,64 @@
+import { cp, mkdir, readFile, readdir, writeFile, stat, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..'), destination = path.join(root, 'release/0.1.0-preview');
+assert.deepEqual(
+  JSON.parse(await readFile(path.join(root, 'apps/extension/dist/manifest.json'), 'utf8')),
+  JSON.parse(await readFile(path.join(root, 'apps/extension/public/manifest.json'), 'utf8')),
+  'Extension build is stale. Run pnpm build:extension before packaging.',
+);
+await mkdir(destination, { recursive: true });
+const extensionOutput = path.resolve(destination, 'extension');
+assertGeneratedPath(extensionOutput);
+await rm(extensionOutput, { recursive: true, force: true });
+await cp(path.join(root, 'apps/extension/dist'), path.join(destination, 'extension'), { recursive: true });
+function assertGeneratedPath(folder) {
+  if (folder !== path.resolve(root, 'release/0.1.0-preview/extension')) throw new Error('Refusing to replace anything except the generated extension package');
+}
+await mkdir(path.join(destination, 'desktop'), { recursive: true });
+await cp(path.join(root, '.tools/artifacts/keyroam.exe'), path.join(destination, 'desktop/KeyRoam.exe'));
+await cp(path.join(root, 'docs/USER-GUIDE.md'), path.join(destination, '使用说明.md'));
+const notices = [];
+for (const entry of await readdir(path.join(root, 'node_modules/.pnpm'), { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue;
+  if (!/^(libsodium|@tauri-apps\+api)/.test(entry.name)) continue;
+  const modules = path.join(root, 'node_modules/.pnpm', entry.name, 'node_modules');
+  const walk = async folder => {
+    for (const item of await readdir(folder, { withFileTypes: true })) {
+      const location = path.join(folder, item.name);
+      if (item.name.startsWith('@') && item.isDirectory()) await walk(location);
+      else if (item.isDirectory()) {
+        try { const pkg = JSON.parse(await readFile(path.join(location, 'package.json'))); notices.push({ name: pkg.name, version: pkg.version, license: pkg.license }); } catch { /* Not a package. */ }
+      }
+    }
+  }; await walk(modules);
+}
+await writeFile(path.join(destination, 'DEPENDENCIES.json'), JSON.stringify({ javascript: notices, rust: 'See Cargo.lock and docs/THIRD-PARTY.md; no project open-source license selected.' }, null, 2));
+await cp(path.join(root, 'docs/THIRD-PARTY.md'), path.join(destination, 'THIRD-PARTY.md'));
+execFileSync('E:/anaconda3/python.exe', [path.join(root, 'scripts/licenses.py')], { windowsHide: true, stdio: 'inherit' });
+await cp(path.join(destination, 'KeyRoam-LICENSES.txt'), path.join(destination, 'desktop/KeyRoam-LICENSES.txt'));
+await cp(path.join(destination, 'RUST-DEPENDENCIES.json'), path.join(destination, 'desktop/KeyRoam-DEPENDENCIES.json'));
+for (const folder of ['desktop', 'extension']) {
+  await cp(path.join(destination, '使用说明.md'), path.join(destination, folder, 'KeyRoam-使用说明.md'));
+  await cp(path.join(destination, 'THIRD-PARTY.md'), path.join(destination, folder, 'KeyRoam-THIRD-PARTY.md'));
+}
+const jsNotices = [];
+for (const folder of await readdir(path.join(destination, 'LICENSES'))) {
+  if (!/^(libsodium|@tauri-apps)/.test(folder)) continue;
+  for (const filename of await readdir(path.join(destination, 'LICENSES', folder))) jsNotices.push(`\n===== ${folder}/${filename} =====\n${await readFile(path.join(destination, 'LICENSES', folder, filename), 'utf8')}`);
+}
+await writeFile(path.join(destination, 'extension/KeyRoam-LICENSES.txt'), jsNotices.join('\n'));
+await cp(path.join(destination, 'DEPENDENCIES.json'), path.join(destination, 'extension/KeyRoam-DEPENDENCIES.json'));
+execFileSync(path.join(root, '.tools/nsis/nsis-3.13/makensis.exe'), ['-V2', '-INPUTCHARSET', 'UTF8', path.join(root, 'scripts/installer.nsi')], { windowsHide: true, stdio: 'inherit', cwd: path.join(root, 'scripts'), env: { ...process.env, TEMP: path.join(root, '.tools/tmp'), TMP: path.join(root, '.tools/tmp') } });
+for (const name of ['extension', 'desktop']) {
+  // Never archive runtime data if the user has already run the preview executable.
+  const files = name === 'desktop' ? ['KeyRoam.exe', 'KeyRoam-使用说明.md', 'KeyRoam-THIRD-PARTY.md', 'KeyRoam-LICENSES.txt', 'KeyRoam-DEPENDENCIES.json'].map(file => path.join(destination, name, file)) : [path.join(destination, name)];
+  const quote = value => `'${value.replaceAll("'", "''")}'`;
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -LiteralPath ${files.map(quote).join(',')} -DestinationPath ${quote(path.join(destination, `KeyRoam-${name}-0.1.0-preview.zip`))} -Force`], { windowsHide: true });
+}
+const hashes = [];
+for (const name of ['desktop/KeyRoam.exe', 'KeyRoam-extension-0.1.0-preview.zip', 'KeyRoam-desktop-0.1.0-preview.zip', 'KeyRoam-setup-0.1.0-preview.exe']) { const file = path.join(destination, name); hashes.push({ name, bytes: (await stat(file)).size, sha256: createHash('sha256').update(await readFile(file)).digest('hex') }); }
+await writeFile(path.join(destination, 'SHA256.json'), JSON.stringify(hashes, null, 2)); console.log(JSON.stringify(hashes, null, 2));

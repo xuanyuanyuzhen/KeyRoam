@@ -1,0 +1,6 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm --dir ../../experiments/risk build",
+    "frontendDist": "../../../experiments/risk/dist"
+  }
+}

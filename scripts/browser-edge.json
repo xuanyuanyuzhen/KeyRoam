@@ -1,0 +1,7 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": { "channel": "msedge", "args": ["--enable-unsafe-extension-debugging"] },
+    "contextOptions": { "viewport": { "width": 1080, "height": 820 } }
+  }
+}

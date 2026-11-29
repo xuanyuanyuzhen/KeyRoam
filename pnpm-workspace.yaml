@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+  - experiments/risk
+onlyBuiltDependencies:
+  - esbuild

@@ -1,0 +1,39 @@
+{
+  "name": "keyroam",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.23.0",
+  "engines": {
+    "node": ">=22.13.0 <23"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:e2e": "node scripts/test-hosts.mjs",
+    "test:desktop": "node scripts/test-desktop.mjs",
+    "build:risk": "pnpm --filter @keyroam/risk build",
+    "build:risk:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 risk",
+    "test:risk": "node scripts/test-risk.mjs",
+    "build:extension": "pnpm --filter @keyroam/extension build",
+    "build:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 build",
+    "dev:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 dev",
+    "check:rust": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 check",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build:extension",
+    "browser": "playwright-cli"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/cli": "0.1.25",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/chrome": "0.3.9",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "playwright": "1.65.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

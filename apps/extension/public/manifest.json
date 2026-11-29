@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "KeyRoam — 开发预览",
+  "version": "0.1.0",
+  "description": "本地独立密码库，支持加密文件互通、按网站填写与确认记录。未签名开发预览。",
+  "action": { "default_popup": "popup.html", "default_title": "KeyRoam" },
+  "options_page": "index.html",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage", "alarms", "activeTab", "scripting", "clipboardWrite"],
+  "optional_host_permissions": ["https://*/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'none'; base-uri 'none'; frame-src 'none'"
+  }
+}

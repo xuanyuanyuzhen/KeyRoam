@@ -1,0 +1,8 @@
+{
+  "name": "@keyroam/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/shell.ts", "./app": "./src/app.ts", "./api": "./src/api.ts", "./style.css": "./src/style.css" },
+  "dependencies": { "@keyroam/core": "workspace:*", "@keyroam/vault": "workspace:*" }
+}
