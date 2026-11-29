@@ -2,7 +2,7 @@
 
 - 版本：v1.1-implementation；日期：2026-11-29（Asia/Shanghai）。
 - 实际项目目录：`E:\AI_Code\KeyRoam`。
-- 文档基线：`KR-PLAN-2026-11-29`；首版Git节点`ff55158`已推送用户指定origin/main。TASK-001～008完成已记录范围，TASK-010的R-021浮签修复已通过真实回归并更新预览，用户截图工具/托盘/登录仍待人工体验，TASK-009资源与用户验收未完成。实际证据见WORKLOG与docs/validation/TASK-009.md、TASK-010.md。
+- 文档基线：`KR-PLAN-2026-11-29`；首版Git节点`ff55158`及浮签修复`16e709d`已推送用户指定origin/main。TASK-001～008完成已记录范围，TASK-010的R-021浮签修复已通过真实回归并更新预览，用户截图工具/托盘/登录仍待人工体验，TASK-009资源与用户验收未完成。实际证据见WORKLOG与docs/validation/TASK-009.md、TASK-010.md。
 - 用途：用户在新会话明确要求执行时，指导准备环境、验证风险并按依赖实施；仅打开/解释本文件不触发实施。
 
 ## 1. 可直接复制到新会话的启动句
