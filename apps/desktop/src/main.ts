@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { mountVault } from '@keyroam/ui/app';
 import { DesktopClient } from './client';
 import '@keyroam/ui/style.css';
+import './desktop.css';
 import './bookmark.css';
 import { mountBookmark } from './bookmark';
 

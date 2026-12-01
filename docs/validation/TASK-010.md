@@ -1,5 +1,11 @@
 # TASK-010 桌面浮签、托盘与自启
 
+## R-026 新桌面布局兼容回归（2026-12-01）
+
+`KEYROAM_BOOKMARK_OUTPUT=output/bookmark-desktop-ui node scripts/test-bookmark.mjs` PASS，实测b4e79bab657869f4ea49fcd0873aeebd800fc505b98745df24007cd8a98a44e3候选。桌面新增布局样式后，浮签仍正确隐藏主界面；500ms伸出Key、短悬停取消/收回、外部降层遮挡恢复、4轮收起含最大化/最小化、单WebView/清明文DOM、真实65秒锁定、设置持久化、冷启动/退出通过，控制台0。结果及新截图在output/bookmark-desktop-ui；memory.csv不用于资源比较。原生托盘菜单、登录和跨屏/DPI等人工边界未变化。
+
+## 初版证据（2026-11-29）
+
 - 2026-11-29；依据R-019/D-023；Windows 11真实Tauri/WebView2，1000条独立生成假库。
 - `node scripts/test-bookmark.mjs` PASS：真实窗口CloseMainWindow后收为侧边书签且进程继续；同一WebView，收起清明文DOM/草稿，透明度由.38升到.92；真实等待65秒（设置1分钟）后展开要求重新解锁；直接退出偏好落盘并重启保持；--bookmark冷启动书签始终锁定，默认自启关闭；控制台0。
 - 证据：output/bookmark/results.json、bookmark-idle.png、bookmark-hover.png、settings.png、memory.csv。书签默认置右边、展开调用always-on-top；不同DPI下viewport宽度不是固定CSS38px，原测试固定宽度失败，现检验实际窄小可用范围并审图。底部凹口裁切已修复为随视口高度。

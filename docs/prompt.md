@@ -1,9 +1,11 @@
 # KeyRoam 新会话执行提示词
 
-- 版本：v1.1-implementation；日期：2026-11-29（Asia/Shanghai）。
+- 版本：v1.1-implementation；日期：2026-12-01（Asia/Shanghai）。
 - 实际项目目录：`E:\AI_Code\KeyRoam`。
 - 文档基线：`KR-PLAN-2026-11-29`；首版Git节点`ff55158`及浮签修复`16e709d`已推送用户指定origin/main。TASK-001～008完成已记录范围，TASK-010的R-021浮签修复已通过真实回归并更新预览，用户截图工具/托盘/登录仍待人工体验，TASK-009资源与用户验收未完成。实际证据见WORKLOG与docs/validation/TASK-009.md、TASK-010.md。
 - 用途：用户在新会话明确要求执行时，指导准备环境、验证风险并按依赖实施；仅打开/解释本文件不触发实施。
+
+当前R-026窗口验证已完成：紧凑桌面布局通过深浅主题、380×540真实窄窗口、三端管理互通、浮签及安装回归，原路径交付包已更新为b4e79bab657869f4ea49fcd0873aeebd800fc505b98745df24007cd8a98a44e3。详见WORKLOG/W-050～052及validation/TASK-009/010；无测试实例仍在运行，不机械重跑已完成检查。新资源矩阵、人工托盘/登录/跨屏等边界仍待验收，真实用户密码库和个人浏览器资料不在自动测试范围。
 
 ## 1. 可直接复制到新会话的启动句
 
@@ -26,7 +28,7 @@
 | 文件 | 交接时版本 | 唯一负责的内容 |
 | --- | --- | --- |
 | WORKLOG.md | v1.0-implementation | 当前恢复摘要、历史沟通、过程和实际验证记录 |
-| docs/decisions-product.md | v0.9 | D-001～D-028、E-001～E-005、Q-001～Q-012 |
+| docs/decisions-product.md | v0.9 | D-001～D-029、E-001～E-005、Q-001～Q-012 |
 | docs/proposal.md | v0.5 | REQ-001～REQ-008 与 AC-001～AC-008、产品约束 |
 | docs/architecture-options.md | v0.6 | 既有A基线与R-020无WebView复评，N1/N2/N3尚未选择 |
 | docs/research.md | v0.4 | 官方来源、静态事实与无WebView复评边界 |
@@ -41,7 +43,7 @@
 
 ## 4. 首批动作与继续条件
 
-R-024补充外观已实现并通过浮签回归：只露出书签左半段，右端隐藏，展开64×72显示Key，仍悬停500ms。证据见validation/TASK-010.md与WORKLOG/W-046，交付摘要以最新SHA256.json为准。
+R-024补充外观已实现并通过浮签回归：只露出书签左半段，右端隐藏，展开64×72显示Key，仍悬停500ms。R-026新桌面布局上已再次通过，证据见validation/TASK-010.md与WORKLOG/W-051，交付摘要以最新SHA256.json为准。
 
 当前TASK-009和TASK-010 IN_PROGRESS：正式管理/互通/填写/记录/恢复/15分钟闲置已有证据；新增浮签、托盘及自启已实现。R-021较矮/500ms悬停显示Key、原生置顶恢复和最小化尺寸恢复已通过真实回归，最新原路径exe见WORKLOG/W-044。旧exe原生置顶反例失败，修复版外部降层遮挡恢复通过；用户截图工具完整原场景仍待复试。默认关闭收起；自动网址识别明确延后。原生托盘点击和实际Windows登录仍待人工。R-020无WebView替代方案已评估，R-023已参考Tracetime的WPF界面/工作记录并写入DESIGN，Q-012未作正式切换决定。先查WORKLOG及validation/TASK-009/010.md，不重复开发。
 

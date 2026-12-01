@@ -1,4 +1,4 @@
-param([int]$ProcessId, [long]$Handle = 0, [ValidateSet('Read','Close','Minimize','Maximize','LowerAndCover')][string]$Action = 'Read')
+param([int]$ProcessId, [long]$Handle = 0, [ValidateSet('Read','Close','Minimize','Maximize','LowerAndCover','Resize')][string]$Action = 'Read', [int]$Width = 0, [int]$Height = 0)
 $ErrorActionPreference = 'Stop'
 $testRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\.test-data')) + '\'
 $process = Get-Process -Id $ProcessId
@@ -26,6 +26,10 @@ if ($owner -ne $ProcessId) { throw 'Window does not belong to the isolated test 
 $rect = New-Object BookmarkWindow+Rect
 [void][BookmarkWindow]::GetWindowRect([IntPtr]$Handle, [ref]$rect)
 switch ($Action) {
+ 'Resize' {
+   if ($Width -lt 480 -or $Height -lt 700) { throw 'Layout probes require at least 480x700 physical pixels.' }
+   [void][BookmarkWindow]::SetWindowPos([IntPtr]$Handle, [IntPtr]::Zero, 0, 0, $Width, $Height, 22)
+ }
  'Close' { [void][BookmarkWindow]::PostMessage([IntPtr]$Handle, 16, [IntPtr]::Zero, [IntPtr]::Zero) }
  'Minimize' { [void][BookmarkWindow]::ShowWindowAsync([IntPtr]$Handle, 6) }
  'Maximize' { [void][BookmarkWindow]::ShowWindowAsync([IntPtr]$Handle, 3) }

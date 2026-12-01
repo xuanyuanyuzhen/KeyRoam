@@ -1,6 +1,6 @@
 # KeyRoam 实施任务与状态
 
-- 版本：v1.1-implementation；日期：2026-11-29；基线：KR-PLAN-2026-11-29。
+- 版本：v1.1-implementation；日期：2026-12-01；基线：KR-PLAN-2026-11-29。
 - 本文件是任务状态的唯一入口。用户 R-014 已授权按依赖实施；状态需有实际证据支持。
 - 输入：[需求](proposal.md)、[概要](high-level-design.md)、[契约](detailed-design.md)、[测试](test-plan.md)。执行入口：[prompt.md](prompt.md)。
 
@@ -17,7 +17,7 @@
 | TASK-007 按站记录与确认 | DONE | TASK-006 | [双浏览器真实记录链路](validation/TASK-007.md)；原生授权/撤权UI留最终用户验收 |
 | TASK-008 集成与恢复加固 | DONE | TASK-005、TASK-006、TASK-007 | [正式集成/恢复/15分钟闲置/原生派生证据](validation/TASK-008.md)；未覆盖边界已列明 |
 | TASK-010 桌面浮签、托盘与自启 | IN_PROGRESS | TASK-008 | [R-021/R-024回归](validation/TASK-010.md)通过：右端隐藏的短浮签/500ms显示Key、原生置顶及外部降层恢复、反复收起/尺寸恢复、锁定/设置/冷启动；用户截图工具原场景、原生托盘菜单与登录自启待人工验收 |
-| TASK-009 打包、资源与用户验收 | IN_PROGRESS | TASK-008、TASK-010 | R-024右端隐藏样式已更新原路径，E盘安装/升级/解锁/卸载再次通过，三端管理沿用R-021证据；[资源与延迟](validation/TASK-009.md)为浮签修复前构建，本轮未重测；Q-010与人工验收未完成 |
+| TASK-009 打包、资源与用户验收 | IN_PROGRESS | TASK-008、TASK-010 | R-025紧凑桌面布局已按R-026完成真实深浅色/380×540窄窗/三端管理/浮签/安装回归并更新原路径包，现有数据元数据未变；[证据及待测项](validation/TASK-009.md)。新资源矩阵未测，Q-010与人工验收未完成 |
 
 状态仅用 TODO / READY / IN_PROGRESS / BLOCKED / DONE。开始任务才标 IN_PROGRESS；有真实证据且满足本任务完成条件才 DONE。需要真实宿主集成的任务不能靠单元测试提前完成。依赖不满足保持 TODO，有具体外部阻碍且已无法在范围内解决才 BLOCKED 并写解除条件。不要在 WORKLOG 复制另一张任务状态表。
 

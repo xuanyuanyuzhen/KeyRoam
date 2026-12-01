@@ -1,7 +1,27 @@
 # TASK-009 本机预览交付与资源验收
 
-- 日期：2026-11-29；状态IN_PROGRESS。G-004未满足：Q-010内存/支持标准未定，用户未验收。新增浮签的人工托盘/登录验收见TASK-010。
+- 更新：2026-12-01；状态IN_PROGRESS。G-004未满足：Q-010内存/支持标准未定，用户未验收。R-025布局已按R-026授权完成真实窗口、三端管理、浮签及安装回归并更新交付包；人工托盘/登录验收见TASK-010。以下历史资源测量日期为2026-11-29。
 - 环境：Windows 11 22631、Ryzen 7 5800H、约16GiB RAM；Chrome 158.0.8127.37、Edge/WebView2 158.0.4370.45；release构建，含开发调试连接的隔离测量，不能外推最低配置。
+
+## R-025/R-026 桌面布局与窗口验证（2026-12-01）
+
+用户提供KeyRoam/TraceTime/SaveMyEyes同屏截图并要求参考桌面工具布局；R-025阶段因用户忙，仅做源码和不弹窗检查。R-026明确“方便了，开始窗口验证吧”后，使用工作区.test-data中的独立假库和浏览器资料运行下列真实验证，不读取用户密码库或个人浏览器资料。
+
+修改：桌面专用desktop.css、宿主分支shell.ts和app.ts的导航/表单/账号列表/设置分组；保留密码协议和浮签。无新增UI库、字体下载或运行时。侧栏176px、紧凑表单、账号列表/详情分区、细边高光和680px窄窗适配，具体规范见DESIGN.md。
+
+已通过：TypeScript、相关ESLint、51项核心测试、扩展构建与桌面release候选构建；impeccable静态检测返回空数组（仅该工具规则范围，不代表视觉质量已验收）。18组名义颜色对的静态对比度最低4.72:1，output/desktop-ui-20261201/static-contrast.json。实测候选.tools/artifacts/keyroam.exe，SHA256 b4e79bab657869f4ea49fcd0873aeebd800fc505b98745df24007cd8a98a44e3，3,410,944 bytes。
+
+| 命令 | 结果与证据 |
+| --- | --- |
+| `node scripts/test-desktop.mjs` | PASS；默认窗口创建页深浅色、关闭所有实际动画、正常关闭退出，WebView2 158.0.4370.45，控制台0；output/desktop-smoke |
+| `node scripts/test-desktop-layout.mjs` | PASS；原生窗口实际缩放到380×540及973×725逻辑视口，DPR约1.3。建库不一致提示/Tab和Enter、9条账号选择/搜索/空结果、长列表滚动、窄窗编辑和设置、错误密码、锁定清明文及主题重载持久化，控制台0；output/desktop-layout/results.json及11张截图 |
+| `node scripts/test-management.mjs` | PASS；Chrome→Desktop→Edge→Chrome加密互通、CRUD、重复导入/冲突、恢复、改密/旧密码拒绝及取消后重试，控制台0；output/management/results.json |
+| `KEYROAM_BOOKMARK_OUTPUT=output/bookmark-desktop-ui node scripts/test-bookmark.mjs` | PASS；短悬停取消/500ms显示Key、原生置顶和遮挡恢复、反复收起/尺寸恢复、单WebView/清明文DOM、真实65秒锁定、设置/冷启动/退出；output/bookmark-desktop-ui/results.json |
+| `node scripts/package.mjs` / `node scripts/test-install.mjs` | PASS；更新原路径包、E盘隔离安装/覆盖升级/独立向量解锁/正常退出/卸载保留库，外联0/控制台0；output/install/results.json |
+
+已逐张审阅创建页、账号深浅色、设置深浅色及最小窗口截图：桌面固定导航、列表/详情分栏、选中标记和紧凑表单生效；窄窗改顶部导航，内容和弹层可滚动，无水平截断。浮签截图确认轮廓和Key完整可见。原生Resize helper只接受.test-data下进程，并核对窗口所属PID。不把当前机器DPR的验证外推到其他缩放/多显示器。新资源矩阵/真实系统登录等仍未测试。
+
+原路径交付exe与上述实测候选完全一致。所有摘要、source/dist/release manifest、扩展资产及两个zip白名单/内容核对通过；更新前后现有用户数据282个文件的名称、大小、修改时间一致，未读取内容或打包数据。证据output/install/package-check.json及user-data-metadata-{before,after}.json。当前测试均已退出。
 
 ## 交付与安装
 
@@ -9,10 +29,10 @@
 
 | 产物 | 当前字节数（含第三方说明） |
 | --- | ---: |
-| 桌面程序本体 | 3,408,384 |
-| 扩展zip | 224,182 |
-| 桌面便携zip | 1,553,665 |
-| NSIS目录安装器 | 1,191,054 |
+| 桌面程序本体 | 3,410,944 |
+| 扩展zip | 224,965 |
+| 桌面便携zip | 1,557,341 |
+| NSIS目录安装器 | 1,193,367 |
 
 摘要唯一入口release/0.1.0-preview/SHA256.json。WebView2共用运行时不计入本体体积，缺运行时离线环境未测。没有签名、商店提交或对外发布。附JS与锁定Rust包的许可证文件/清单（Rust清单包含构建和非当前平台依赖的超集），项目自身开源LICENSE未选择。
 

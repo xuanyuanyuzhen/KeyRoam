@@ -35,6 +35,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
+  await page.getByRole('heading', { name: '创建密码库' }).waitFor();
   await page.reload();
   await page.getByRole('heading', { name: '创建密码库' }).waitFor();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
@@ -42,7 +43,7 @@ try {
   await page.getByRole('button', { name: '切换到浅色' }).click();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
   await page.getByRole('button', { name: '关闭流光' }).click();
-  assert.equal(await page.locator('.ambient').evaluate(el => getComputedStyle(el).animationName), 'none');
+  await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'));
   await page.screenshot({ path: path.join(output, 'desktop-light.png') });
   assert.deepEqual(errors, []);
   const version = browser.version();

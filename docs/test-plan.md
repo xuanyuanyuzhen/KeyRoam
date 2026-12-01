@@ -130,6 +130,7 @@ TASK-001 已建立的真实命令及仍待后续实现的入口：
 | --- | --- | --- |
 | `pnpm typecheck` / `pnpm lint` | TS 与约定静态检查 | 正式实现PASS；Rust检查见scripts/desktop.ps1 check/test |
 | `pnpm test` | 严格容器/模型/合并/来源及权限边界 | 51项PASS；空集合设置为失败 |
+| `node scripts/test-desktop-layout.mjs` | 桌面导航与真实原生窗口布局 | 自建假库、380×540与973×725逻辑视口、深浅色、选中/搜索/错误/键盘/弹层/锁定均PASS，截图及原生边界见output/desktop-layout；不代替跨DPI验收 |
 | `node scripts/test-management.mjs` / `test-coordinator.mjs` / `test-sites.mjs` / `test-capture.mjs` | 真实宿主集成 | 分别执行完整文件路径；已通过相应范围，证据见TASK-008；没有虚构的test:integration命令 |
 | `pnpm build:extension` / `pnpm build:desktop` | release 构建入口 | 扩展 PASS 且两宿主已载；桌面 release 编译通过，pnpm test:desktop 真实 WebView2/主题/正常退出 PASS |
 | `pnpm browser -s=keyroam-chrome ...` / `-s=keyroam-edge ...` | Playwright CLI 真实浏览器 | 已实际加载/交互/截图，profile 仅 .test-data；`pnpm test:e2e` 已建立且 Chrome/Edge 均 PASS，结果见 output/host-smoke/results.json |

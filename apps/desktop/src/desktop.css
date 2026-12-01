@@ -1,0 +1,116 @@
+:root[data-platform="desktop"] {
+  --bg: #11171d;
+  --text: #eef2f3;
+  --muted: #a8b7c5;
+  --accent: #b6ebdf;
+  --surface: #1c2731;
+  --line: #3c4d59;
+  --field: #18212a;
+  --divider: #2d3b46;
+  --selected: #293e47;
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-size: 14px;
+}
+:root[data-platform="desktop"][data-theme="light"] {
+  --bg: #f5f7f9;
+  --text: #202d39;
+  --muted: #536575;
+  --accent: #236558;
+  --surface: #e9eff2;
+  --line: #a4b4bf;
+  --field: #fff;
+  --divider: #cfdae1;
+  --selected: #d4e8e2;
+}
+:root[data-platform="desktop"] body { min-width: 0; height: 100vh; overflow: hidden; }
+#app.desktop-app { display: grid; grid-template-columns: 176px minmax(0, 1fr); max-width: none; height: 100vh; padding: 0; margin: 0; }
+.desktop-app [hidden] { display: none !important; }
+.desktop-app p { line-height: 1.6; }
+.desktop-app button { min-height: 32px; padding: 6px 12px; border-radius: 6px; font-size: 14px; }
+.desktop-app button:disabled { cursor: default; }
+.desktop-app button:focus-visible { outline-offset: 2px; }
+.desktop-app input, .desktop-app select, .desktop-app textarea { padding: 8px 10px; background: var(--field); border-radius: 6px; caret-color: var(--accent); }
+.desktop-app input, .desktop-app select { min-height: 36px; }
+.desktop-app h1 { font-size: 22px; line-height: 1.35; letter-spacing: 0; }
+.desktop-app h2 { font-size: 18px; }
+.desktop-sidebar { min-height: 0; display: flex; flex-direction: column; padding: 24px 14px 16px; border-right: 1px solid var(--divider); background: linear-gradient(165deg, color-mix(in srgb, var(--mint) 5%, var(--surface)), var(--surface) 65%); overflow-y: auto; }
+.desktop-brand { display: flex; gap: 10px; align-items: center; padding: 0 6px; font-size: 18px; font-weight: 600; }
+.brand-mark { display: grid; place-items: center; width: 26px; height: 28px; border: 1px solid var(--line); border-radius: 5px; font-size: 14px; color: var(--accent); }
+.desktop-nav { display: grid; gap: 5px; margin-top: 32px; }
+.desktop-nav button { text-align: left; min-height: 36px; border-color: transparent; background: transparent; }
+.desktop-nav button:hover, .sidebar-bottom button:hover { background: var(--selected); }
+.desktop-nav button[aria-current="page"] { background: var(--selected); font-weight: 600; }
+.sidebar-bottom { margin-top: auto; padding-top: 24px; }
+.sidebar-bottom .controls { display: grid; gap: 6px; margin-top: 16px; }
+.sidebar-bottom button { width: 100%; text-align: left; background: transparent; font-size: 12px; }
+.sidebar-bottom .motion { border-color: transparent; color: var(--muted); }
+.sidebar-note, .vault-state { color: var(--muted); font-size: 12px; margin: 0 6px 12px; }
+.sidebar-note { margin: 12px 6px 0; }
+.desktop-content { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.desktop-content::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, var(--mint), var(--lilac), transparent); animation: gleam 7s ease-in-out infinite alternate; pointer-events: none; }
+.desktop-app .vault-main { display: flex; flex-direction: column; max-width: none; height: 100%; padding: 24px; overflow: auto; }
+.desktop-app .notice { flex: 0 0 auto; margin: 0 0 12px; min-height: 0; font-size: 12px; }
+.desktop-app .notice:empty { display: none; }
+.desktop-app .vault-surface { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; overflow: visible; }
+.desktop-app .vault-surface::before { display: none; }
+.desktop-app .gate { flex: 0 0 auto; width: 100%; max-width: 360px; margin: 40px auto 24px; }
+.desktop-app .gate h1 { margin-bottom: 10px; }
+.desktop-app .gate-summary { margin: 0 0 28px; font-size: 14px; }
+.desktop-app .gate .field { margin: 16px 0; gap: 6px; }
+.desktop-app .gate .hint { margin: 14px 0 20px; }
+.desktop-app .gate .primary { min-width: 112px; }
+.desktop-app .gate .recovery-action { display: block; margin-top: 24px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.desktop-app .vault-surface:not(.gate) { display: flex; flex-direction: column; }
+.desktop-app .toolbar { flex: 0 0 auto; gap: 12px; padding-bottom: 20px; }
+.desktop-app .toolbar h1 { font-size: 22px; }
+.desktop-app .toolbar .actions { gap: 6px; }
+.desktop-app .vault-layout { flex: 1; min-height: 0; grid-template-columns: minmax(180px, .85fr) minmax(0, 1.35fr); gap: 0; margin: 0; border-top: 1px solid var(--divider); }
+.desktop-app .account-browser { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px 16px 0 0; border-right: 1px solid var(--divider); }
+.desktop-app .search { flex: 0 0 auto; margin: 0 0 10px; gap: 6px; }
+.desktop-app .search > span { font-size: 12px; }
+.desktop-app .account-list { flex: 1; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desktop-app .account-row { flex: 0 0 auto; gap: 3px; min-height: 64px; padding: 10px; border-radius: 6px; }
+.desktop-app .account-row strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desktop-app .account-row span, .desktop-app .account-row small { white-space: nowrap; font-size: 12px; color: var(--muted); }
+.desktop-app .account-row[aria-current="true"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--line); }
+.desktop-app .account-detail { min-height: 0; padding: 24px 0 20px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.desktop-app .account-detail h2 { margin-bottom: 24px; }
+.desktop-app .account-detail .notes { line-height: 1.6; }
+.desktop-app .account-detail .field { margin: 16px 0; }
+.desktop-app .credential { gap: 6px; }
+.desktop-app .credential > span { font-size: 12px; }
+.desktop-app .credential button { font-size: 12px; padding: 6px 8px; }
+.desktop-app .account-detail .actions { margin-top: 24px; }
+.desktop-app dialog { width: min(560px, calc(100vw - 32px)); padding: 24px; border-radius: 10px; }
+.desktop-app dialog h2 { padding-bottom: 16px; margin-bottom: 0; border-bottom: 1px solid var(--divider); }
+.desktop-app dialog .field { margin: 16px 0; gap: 6px; }
+.desktop-app .settings-section { padding: 20px 0; border-bottom: 1px solid var(--divider); }
+.desktop-app .settings-section h3 { margin: 0 0 14px; }
+.desktop-app .settings-section .field:first-of-type { margin-top: 0; }
+.desktop-app .settings-section button + button { margin-left: 8px; }
+.desktop-app .settings-footer { display: flex; justify-content: flex-end; }
+@media (max-width: 800px) {
+  #app.desktop-app { grid-template-columns: 144px minmax(0, 1fr); }
+  .desktop-app .vault-main { padding: 20px; }
+  .desktop-app .toolbar { align-items: flex-start; flex-direction: column; }
+  .desktop-app .vault-layout { grid-template-columns: minmax(160px, .9fr) minmax(0, 1.1fr); }
+  .desktop-app .account-detail { padding-left: 16px; }
+  .desktop-app .credential input { width: 100%; flex-basis: 100%; }
+}
+@media (max-width: 680px) {
+  #app.desktop-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .desktop-sidebar { display: grid; grid-template-columns: auto 1fr; gap: 12px 18px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--divider); overflow: visible; }
+  .desktop-brand { padding: 0; }
+  .desktop-nav { display: flex; justify-content: flex-end; gap: 4px; margin: 0; }
+  .sidebar-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; grid-column: 1 / -1; gap: 8px; padding: 0; }
+  .sidebar-bottom .controls { display: flex; gap: 8px; margin: 0; }
+  .sidebar-bottom button { width: auto; }
+  .sidebar-bottom .vault-state { margin: 0 auto 0 0; }
+  .sidebar-note { display: none; }
+  .desktop-app .vault-main { padding: 20px; }
+  .desktop-app .gate { margin-top: 20px; }
+  .desktop-app .vault-layout { display: flex; flex-direction: column; flex: 0 0 auto; }
+  .desktop-app .account-browser { flex: 0 0 auto; border-right: 0; padding: 16px 0; }
+  .desktop-app .account-list { flex: 0 0 auto; max-height: 160px; }
+  .desktop-app .account-detail { flex: 0 0 auto; overflow: visible; border-top: 1px solid var(--divider); padding: 20px 0; }
+}
