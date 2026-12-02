@@ -2,40 +2,48 @@ import { invoke } from '@tauri-apps/api/core';
 
 export function mountBookmark() {
   const bookmark = document.createElement('button');
-  bookmark.className = 'desktop-bookmark'; bookmark.type = 'button';
+  bookmark.className = 'desktop-bookmark';
+  bookmark.type = 'button';
   bookmark.setAttribute('aria-label', '展开 KeyRoam');
-  bookmark.textContent = 'K';
+  const ribbon = document.createElement('span');
+  ribbon.className = 'bookmark-ribbon';
+  const suffix = document.createElement('span');
+  suffix.className = 'bookmark-suffix';
+  suffix.textContent = 'ey';
+  ribbon.append('K', suffix);
+  bookmark.append(ribbon);
   document.body.append(bookmark);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let wanted = false, revision = 0, pending = Promise.resolve();
+
+  let revision = 0;
+  let pending = Promise.resolve();
   const collapsed = () => document.documentElement.dataset.desktopMode === 'bookmark';
   const peek = (extended: boolean) => {
-    clearTimeout(timer); wanted = extended; const current = ++revision;
-    pending = pending.then(async () => {
-      if (current !== revision || !collapsed()) return;
-      const applied = await invoke<boolean>('desktop_peek', { extended });
-      if (current !== revision || !collapsed()) return;
-      bookmark.dataset.extended = String(applied);
-      bookmark.textContent = applied ? 'Key' : 'K';
-    }).catch(() => {
-      // Keep the entry clickable if the OS refuses a resize; clicking still opens the main window.
-      bookmark.dataset.extended = 'false'; bookmark.textContent = 'K';
+    const request = ++revision;
+    if (!collapsed()) return;
+    bookmark.dataset.extended = String(extended);
+    // Reserve the drawing area on entry. Release it after the ribbon slides back.
+    const transitions = extended ? [] : ribbon.getAnimations({ subtree: true });
+    void Promise.allSettled(transitions.map(t => t.finished)).then(() => {
+      pending = pending.then(async () => {
+        if (request !== revision || !collapsed()) return;
+        await invoke('desktop_peek', { extended });
+      }).catch(() => {
+        if (request === revision) bookmark.dataset.extended = 'false';
+      });
     });
   };
-  bookmark.addEventListener('pointerenter', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => peek(true), 500);
-  });
-  bookmark.addEventListener('pointerleave', () => peek(false));
+  bookmark.addEventListener('pointerenter', () => peek(true));
+  bookmark.addEventListener('pointerleave', () => peek(bookmark.matches(':focus-visible')));
   bookmark.addEventListener('focus', () => { if (bookmark.matches(':focus-visible')) peek(true); });
-  window.addEventListener('blur', () => { if (wanted) peek(false); else clearTimeout(timer); });
+  bookmark.addEventListener('blur', () => peek(bookmark.matches(':hover')));
+  window.addEventListener('blur', () => peek(false));
   document.addEventListener('visibilitychange', () => { if (document.hidden) peek(false); });
   bookmark.addEventListener('click', () => {
-    clearTimeout(timer); revision++; wanted = false;
-    void pending.then(() => invoke('desktop_expand')).catch(() => { bookmark.textContent = 'K'; });
+    revision++;
+    void pending.then(() => invoke('desktop_expand')).catch(() => peek(false));
   });
   new MutationObserver(() => {
-    clearTimeout(timer); revision++; wanted = false;
-    bookmark.dataset.extended = 'false'; bookmark.textContent = 'K';
+    revision++;
+    bookmark.dataset.extended = 'false';
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-desktop-mode'] });
 }

@@ -71,23 +71,53 @@ try {
   assert.ok(width >= 24 && width <= 60, 'Bookmark must remain a narrow clickable strip at host DPI');
   assert.ok(await page.evaluate(() => document.documentElement.clientHeight) <= 80, 'Bookmark is shorter than the previous 108px window');
   await page.mouse.move(-1, -1); await delay(200);
-  const idleOpacity = await page.locator('.desktop-bookmark').evaluate(e => Number(getComputedStyle(e).opacity));
+  const ribbon = page.locator('.bookmark-ribbon');
+  const idleWidth = await ribbon.evaluate(e => e.getBoundingClientRect().width);
+  const extendedWidth = idleWidth * 64 / 36;
+  assert.ok(Math.abs(idleWidth - width) <= 1, 'The resting ribbon must fit inside the native viewport at host zoom');
+  const idleOpacity = await ribbon.evaluate(e => Number(getComputedStyle(e).opacity));
   await page.screenshot({ path: path.join(output, 'bookmark-idle.png'), omitBackground: true });
   const bookmark = page.getByRole('button', { name: '展开 KeyRoam' });
-  await bookmark.hover(); await delay(200);
-  assert.equal(await bookmark.textContent(), 'K', 'Passing over the bookmark must not extend it early');
-  await page.mouse.move(-1, -1); await delay(500);
-  assert.equal(await bookmark.textContent(), 'K', 'Leaving before 500ms cancels extension');
-  await bookmark.hover(); await page.waitForFunction(() => document.querySelector('.desktop-bookmark')?.textContent === 'Key'); await delay(180);
-  const hoverOpacity = await page.locator('.desktop-bookmark').evaluate(e => Number(getComputedStyle(e).opacity));
+  await bookmark.evaluate((button, targetWidth) => {
+    globalThis.bookmarkFrames = new Promise(resolve => {
+      button.addEventListener('pointerenter', () => {
+        const shape = button.querySelector('.bookmark-ribbon'), start = globalThis.performance.now(), frames = [];
+        const sample = () => {
+          const ms = globalThis.performance.now() - start;
+          frames.push({ ms, width: shape.getBoundingClientRect().width, viewport: innerWidth });
+          if (ms >= 600 || (frames.at(-1).width >= targetWidth - 0.03 && innerWidth >= targetWidth - 1)) resolve(frames);
+          else globalThis.requestAnimationFrame(sample);
+        };
+        globalThis.requestAnimationFrame(sample);
+      }, { once: true });
+    });
+  }, extendedWidth);
+  await bookmark.hover();
+  const frames = await page.evaluate(() => globalThis.bookmarkFrames);
+  const intermediate = frames.filter(f => f.width > idleWidth + 0.1 && f.width < extendedWidth - 0.1 && f.viewport >= f.width - 1);
+  assert.ok(intermediate.length >= 2 && intermediate[0].ms < 200, 'Hover must start sliding immediately with multiple visible intermediate widths');
+  assert.ok(Math.abs(frames.at(-1).width - extendedWidth) <= 0.1);
+  assert.ok(Math.abs(frames.at(-1).width - frames.at(-1).viewport) <= 1, 'The extended ribbon must fit inside the native viewport');
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.bookmark-suffix')).opacity) === 1);
+  const hoverOpacity = await ribbon.evaluate(e => Number(getComputedStyle(e).opacity));
+  assert.equal(await page.locator('.bookmark-suffix').evaluate(e => Number(getComputedStyle(e).opacity)), 1);
   assert.ok(hoverOpacity > idleOpacity);
   const extendedNative = native();
   assert.ok(extendedNative.Right - extendedNative.Left > firstNative.Right - firstNative.Left, 'Hover must extend the actual native window to the left');
   assert.equal(extendedNative.Right, firstNative.Right);
   assert.equal(extendedNative.Bottom - extendedNative.Top, firstNative.Bottom - firstNative.Top);
-  assert.ok(await bookmark.evaluate(e => Number.parseFloat(getComputedStyle(e).borderTopLeftRadius)) >= 5);
+  assert.ok(await ribbon.evaluate(e => Number.parseFloat(getComputedStyle(e).borderTopLeftRadius)) >= 5);
   await page.screenshot({ path: path.join(output, 'bookmark-hover.png'), omitBackground: true });
-  await page.mouse.move(-1, -1); await page.waitForFunction(() => document.querySelector('.desktop-bookmark')?.textContent === 'K');
+  await page.mouse.move(-1, -1);
+  await page.waitForFunction(([idle, full]) => {
+    const w = document.querySelector('.bookmark-ribbon').getBoundingClientRect().width;
+    return w > idle + 0.1 && w < full - 0.1;
+  }, [idleWidth, extendedWidth]);
+  // Re-enter during retraction: the stale shrink must never clip the reopened ribbon.
+  await page.mouse.move(width / 2, 32);
+  await page.waitForFunction(full => document.querySelector('.bookmark-ribbon').getBoundingClientRect().width >= full - 0.03, extendedWidth);
+  await page.mouse.move(-1, -1);
+  await page.waitForFunction(w => innerWidth <= w + 1 && Number(getComputedStyle(document.querySelector('.bookmark-suffix')).opacity) === 0, width);
   for (let cycle = 0; cycle < 4; cycle++) {
     await bookmark.click(); await page.getByRole('button', { name: '设置', exact: true }).waitFor();
     assert.ok(await page.evaluate(() => innerWidth) >= 600, 'Expanding restores a usable main window, including after minimizing');
@@ -117,7 +147,7 @@ try {
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
   close(); for (let i = 0; i < 50 && app.exitCode === null; i++) await delay(200); assert.equal(app.exitCode, 0);
   assert.deepEqual(errors, []);
-  await writeFile(path.join(output, 'results.json'), JSON.stringify({ result: 'PASS', defaultCloseToBookmark: true, singleWebview: true, noPlaintextDomWhileCollapsed: true, firstNative, afterCover, extendedNative, hoverDelay500ms: true, repeatedCollapse: true, idleOpacity, hoverOpacity, realOneMinuteLockInBookmark: true, directExitPreferencePersists: true, startupArgumentStartsCollapsedAndLocked: true, loginAutostartDefaultsOff: true, nativeTrayMenuClick: 'MANUAL', userScreenshotTool: 'NOT_RUN', realWindowsLogin: 'NOT_RUN', errors, directory }, null, 2));
+  await writeFile(path.join(output, 'results.json'), JSON.stringify({ result: 'PASS', defaultCloseToBookmark: true, singleWebview: true, noPlaintextDomWhileCollapsed: true, firstNative, afterCover, extendedNative, hoverFrames: frames, reversesOnReentry: true, repeatedCollapse: true, idleOpacity, hoverOpacity, realOneMinuteLockInBookmark: true, directExitPreferencePersists: true, startupArgumentStartsCollapsedAndLocked: true, loginAutostartDefaultsOff: true, nativeTrayMenuClick: 'MANUAL', userScreenshotTool: 'NOT_RUN', realWindowsLogin: 'NOT_RUN', errors, directory }, null, 2));
   console.log('PASS: real close → bookmark → timed lock → expand, single WebView, settings/exit, cold startup');
   }
 } catch (error) {

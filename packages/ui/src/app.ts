@@ -1,10 +1,11 @@
-import { LIMITS, normalizeOrigin, type Entry, type ImportPreview, type ConflictChoice } from '@keyroam/core';
+import { LIMITS, MIN_MASTER_PASSWORD_LENGTH, normalizeOrigin, type Entry, type ImportPreview, type ConflictChoice } from '@keyroam/core';
 import type { VaultStatus } from '@keyroam/vault';
 import type { VaultApi } from './api';
 import { mountShell } from './shell';
 
+const passwordHint = `至少 ${MIN_MASTER_PASSWORD_LENGTH} 个字符。`;
 const messages: Record<string, string> = {
-  AUTH_FAILED: '密码不正确，或文件已损坏。原密码库没有改变。', INVALID_FORMAT: '请检查输入或文件格式。新主密码至少需要 12 个字符。',
+  AUTH_FAILED: '密码不正确，或文件已损坏。原密码库没有改变。', INVALID_FORMAT: `请检查输入或文件格式。新主密码${passwordHint}`,
   LIMIT_EXCEEDED: '内容超过支持的大小，请检查文件或字段长度。', UNSUPPORTED_VERSION: '这个文件的版本暂不支持。',
   LOCKED: '密码库已锁定，请重新解锁。', EXPIRED: '闲置时间已到，未保存内容已清除。', STALE_REVISION: '密码库已有新修改，请刷新后重试。',
   STALE_PLAN: '导入预览已失效，请重新选择文件。', CANCELLED: '操作已取消。', BUSY: '另一个操作正在进行，请稍后再试。',
@@ -102,7 +103,7 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     const confirmation = create ? input('再次输入主密码', '', 'password') : undefined;
     if (confirmation) { confirmation.control.autocomplete = 'new-password'; confirmation.control.required = true; }
     form.append(master.wrap); if (confirmation) form.append(confirmation.wrap);
-    if (create) form.append(node('p', '至少 12 个字符。主密码无法找回，请使用你能记住的长口令。', 'hint'));
+    if (create) form.append(node('p', passwordHint + '主密码无法找回，请使用你能记住的口令。', 'hint'));
     const submit = node('button', create ? '创建密码库' : '解锁', 'primary'); submit.type = 'submit'; form.append(submit);
     const cancel = button('取消', () => { api.cancel(); master.control.value = ''; if (confirmation) confirmation.control.value = ''; });
     form.append(cancel); stage.append(form);
@@ -279,7 +280,7 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
   function changePassword() {
     const { body } = showDialog('修改主密码'); const form = node('form'), first = input('新主密码', '', 'password'), second = input('再次输入新主密码', '', 'password');
     first.control.required = second.control.required = true; first.control.autocomplete = second.control.autocomplete = 'new-password';
-    form.append(first.wrap, second.wrap, node('p', '至少 12 个字符。旧导出文件和上一个恢复副本仍使用旧密码。', 'hint'));
+    form.append(first.wrap, second.wrap, node('p', passwordHint + '旧导出文件和上一个恢复副本仍使用旧密码。', 'hint'));
     const submit = node('button', '修改主密码', 'primary'); submit.type = 'submit'; form.append(submit, button('取消', closeDialog)); body.append(form); dialogCleanup = () => api.cancel();
     form.onsubmit = e => { e.preventDefault(); if (first.control.value !== second.control.value) { tell('两次输入不一致。'); return; } const password = first.control.value; first.control.value = second.control.value = ''; submit.disabled = true;
       void guarded(async () => { try { await api.derive('rekey', password); closeDialog(); tell('主密码已修改。'); await refresh(); } finally { submit.disabled = false; } });

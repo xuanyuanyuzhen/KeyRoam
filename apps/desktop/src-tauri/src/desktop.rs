@@ -55,7 +55,6 @@ pub fn collapse(window: &WebviewWindow) -> tauri::Result<()> {
         // A second request also restores a hidden/minimized or externally lowered bookmark.
         window.unminimize()?;
         window.show()?;
-        peek(window, false)?;
         return pin(window);
     }
     let monitor = window
@@ -102,13 +101,26 @@ pub fn peek(window: &WebviewWindow, extended: bool) -> tauri::Result<bool> {
         return Ok(false);
     }
     if let Some(anchor) = state.anchor.lock().unwrap().as_ref() {
-        let width = ((if extended { 64.0 } else { 36.0 }) * anchor.scale).round() as u32;
-        let height = (72.0 * anchor.scale).round() as u32;
-        window.set_size(PhysicalSize::new(width, height))?;
-        window.set_position(PhysicalPosition::new(
-            anchor.right - width as i32,
-            anchor.top,
-        ))?;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER,
+        };
+        let width = ((if extended { 64.0 } else { 36.0 }) * anchor.scale).round() as i32;
+        let height = (72.0 * anchor.scale).round() as i32;
+        // Move the left edge and resize together so a stationary pointer stays on the ribbon.
+        if unsafe {
+            SetWindowPos(
+                window.hwnd()?.0,
+                std::ptr::null_mut(),
+                anchor.right - width,
+                anchor.top,
+                width,
+                height,
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            )
+        } == 0
+        {
+            return Err(std::io::Error::last_os_error().into());
+        }
     }
     pin(window)?;
     Ok(extended)

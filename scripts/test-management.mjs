@@ -16,9 +16,15 @@ const track = (page) => { const errors = []; page.on('pageerror', e => errors.pu
 const snap = async (page, name) => { await page.screenshot({ path: path.join(output, `${name}.png`) }); };
 async function create(page, password) {
   await page.getByRole('heading', { name: '创建密码库' }).waitFor();
-  await page.getByLabel('主密码', { exact: true }).fill(password);
-  await page.getByLabel('再次输入主密码', { exact: true }).fill(password);
-  await page.getByRole('button', { name: '创建密码库', exact: true }).click();
+  const master = page.getByLabel('主密码', { exact: true }), repeat = page.getByLabel('再次输入主密码');
+  const submit = page.getByRole('button', { name: '创建密码库', exact: true });
+  await master.fill('123456🔑');
+  await repeat.fill('123456🔑');
+  await submit.click();
+  await page.getByRole('status').filter({ hasText: '至少 8 个字符' }).waitFor();
+  await master.fill(password);
+  await repeat.fill(password);
+  await submit.click();
   await page.getByRole('button', { name: '新增账号', exact: true }).waitFor();
 }
 async function add(page, title) {
@@ -56,7 +62,7 @@ try {
     const { id } = await cdp.send('Extensions.loadUnpacked', { path: path.join(root, 'apps/extension/dist') });
     const page = await context.newPage(), errors = track(page);
     await page.goto(`chrome-extension://${id}/index.html`);
-    const password = channel === 'chrome' ? 'chrome test master password' : 'edge test master password';
+    const password = channel === 'chrome' ? '12345678' : '1234567🔑';
     await create(page, password); await add(page, channel === 'chrome' ? '研究资料' : 'Edge 本地账号');
     assert.equal(await page.locator('.account-detail input[type=password]').inputValue(), ' synthetic secret ');
     assert.equal(await page.locator('.account-detail img').count(), 0);
@@ -75,12 +81,13 @@ try {
   desktop = spawn(exe, [], { cwd: root, windowsHide: true, stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=19523' } });
   for (let i = 0; i < 60; i++) { try { browser = await chromium.connectOverCDP('http://127.0.0.1:19523'); break; } catch { await delay(300); } }
   assert.ok(browser); const page = browser.contexts()[0].pages()[0], errors = track(page);
-  await create(page, 'desktop test master password');
+  const desktopPassword = 'desk1234', newDesktopPassword = '87654321';
+  await create(page, desktopPassword);
   await importFile(page, results[0].file, results[0].password);
   await page.getByRole('heading', { name: '研究资料', exact: true }).waitFor(); await snap(page, 'desktop-imported');
   const desktopFile = await exportFile(page, 'desktop');
-  await importFile(results[1].page, desktopFile, 'desktop test master password');
-  await importFile(results[1].page, desktopFile, 'desktop test master password', '新增 0 条');
+  await importFile(results[1].page, desktopFile, desktopPassword);
+  await importFile(results[1].page, desktopFile, desktopPassword, '新增 0 条');
   await results[1].page.waitForFunction(() => document.querySelectorAll('.account-row').length === 2);
   const edgeFile = await exportFile(results[1].page, 'edge-roundtrip');
   await importFile(results[0].page, edgeFile, results[1].password);
@@ -114,33 +121,33 @@ try {
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
   assert.equal(await page.locator('.account-detail').count(), 0);
   await page.getByRole('button', { name: '恢复上一个副本' }).click();
-  await page.getByRole('dialog').getByLabel('恢复副本的主密码').fill('desktop test master password');
+  await page.getByRole('dialog').getByLabel('恢复副本的主密码').fill(desktopPassword);
   await page.getByRole('dialog').getByRole('button', { name: '验证密码并恢复' }).click();
   await page.getByRole('heading', { name: '研究资料', exact: true }).waitFor();
   await snap(page, 'desktop-recovered');
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '修改主密码', exact: true }).click();
-  await page.getByLabel('新主密码', { exact: true }).fill('desktop changed master passphrase');
-  await page.getByLabel('再次输入新主密码', { exact: true }).fill('desktop changed master passphrase');
+  await page.getByLabel('新主密码', { exact: true }).fill(newDesktopPassword);
+  await page.getByLabel('再次输入新主密码', { exact: true }).fill(newDesktopPassword);
   await page.getByRole('dialog').getByRole('button', { name: '修改主密码', exact: true }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.getByRole('button', { name: '锁定', exact: true }).click();
-  await page.getByLabel('主密码', { exact: true }).fill('desktop test master password');
+  await page.getByLabel('主密码', { exact: true }).fill(desktopPassword);
   await page.getByRole('button', { name: '解锁', exact: true }).click();
   await page.getByRole('status').filter({ hasText: '密码不正确' }).waitFor();
-  await page.getByLabel('主密码', { exact: true }).fill('desktop changed master passphrase');
+  await page.getByLabel('主密码', { exact: true }).fill(newDesktopPassword);
   await page.getByRole('button', { name: '解锁', exact: true }).click();
   await page.getByRole('heading', { name: '研究资料', exact: true }).waitFor();
   const rekeyed = await exportFile(page, 'desktop-rekeyed');
-  await importFile(results[1].page, rekeyed, 'desktop changed master passphrase', '新增 0 条');
+  await importFile(results[1].page, rekeyed, newDesktopPassword, '新增 0 条');
   await page.getByRole('button', { name: '锁定', exact: true }).click();
-  await page.getByLabel('主密码', { exact: true }).fill('desktop changed master passphrase');
+  await page.getByLabel('主密码', { exact: true }).fill(newDesktopPassword);
   await page.getByRole('button', { name: '解锁', exact: true }).click();
   await page.getByRole('button', { name: '取消', exact: true }).click();
   await page.getByRole('status').filter({ hasText: '操作已取消' }).waitFor();
   await delay(1500);
   assert.equal(await page.getByRole('heading', { name: '解锁密码库' }).count(), 1);
-  await page.getByLabel('主密码', { exact: true }).fill('desktop changed master passphrase');
+  await page.getByLabel('主密码', { exact: true }).fill(newDesktopPassword);
   await page.getByRole('button', { name: '解锁', exact: true }).click();
   await page.getByRole('heading', { name: '研究资料', exact: true }).waitFor();
   assert.deepEqual(errors, []);

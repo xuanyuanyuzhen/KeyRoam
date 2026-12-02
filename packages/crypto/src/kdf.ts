@@ -1,9 +1,5 @@
-import { fail, validText, VaultError } from '@keyroam/core';
-
-export function validateMasterPassword(password: string, isNew = false) {
-  validText(password, 1024);
-  if (isNew && [...password].length < 12) fail('INVALID_FORMAT');
-}
+import { fail, validateMasterPassword, VaultError } from '@keyroam/core';
+export { validateMasterPassword } from '@keyroam/core';
 
 export class KdfRunner {
   private active: { worker: Worker; reject: (error: Error) => void } | undefined;

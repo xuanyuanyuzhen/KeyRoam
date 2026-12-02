@@ -3,13 +3,23 @@
 :root[data-desktop-mode="bookmark"] body { min-width: 0; overflow: hidden; background: transparent; }
 :root[data-desktop-mode="bookmark"] #app { display: none; }
 :root[data-desktop-mode="bookmark"] .desktop-bookmark {
-  display: block; position: fixed; inset: 0; width: 100vw; height: 100vh;
-  border: 0; border-radius: 6px 0 0 0; padding: 0 0 10px;
+  display: block; position: fixed; inset: 0; width: 100%; height: 100%;
+  border: 0; padding: 0; background: transparent;
+}
+.bookmark-ribbon {
+  --slide: 200ms cubic-bezier(.22, .68, .2, 1);
+  /* The fixed-height host uses 36:72 and 64:72 bounds, including at WebView zoom. */
+  position: absolute; inset: 0 0 0 auto; width: 50vh; padding-bottom: 10px;
+  display: flex; align-items: center; justify-content: center; border-radius: 6px 0 0 0;
   /* Expose only the left half; the opposite tail continues beyond the screen edge. */
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%);
   background: linear-gradient(165deg, #b6ebdf, #aaa7d2 60%, #e0c1ab); color: #182d30;
   font-size: 18px; font-weight: 650; opacity: .38;
-  transition: opacity 140ms ease; white-space: nowrap;
+  transition: width var(--slide), opacity var(--slide); white-space: nowrap;
 }
-:root[data-desktop-mode="bookmark"] .desktop-bookmark[data-extended="true"],
-:root[data-desktop-mode="bookmark"] .desktop-bookmark:focus-visible { opacity: .92; }
+.bookmark-suffix {
+  max-width: 0; overflow: hidden; opacity: 0;
+  transition: max-width var(--slide), opacity var(--slide);
+}
+.desktop-bookmark[data-extended="true"] .bookmark-ribbon { width: calc(100vh * 64 / 72); opacity: .92; }
+.desktop-bookmark[data-extended="true"] .bookmark-suffix { max-width: 2ch; opacity: 1; }

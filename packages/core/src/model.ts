@@ -11,6 +11,11 @@ export function validText(value: unknown, maxBytes: number, empty = false): stri
   if (value.length > maxBytes || encoder.encode(value).length > maxBytes) fail('LIMIT_EXCEEDED');
   return value;
 }
+export const MIN_MASTER_PASSWORD_LENGTH = 8;
+export function validateMasterPassword(password: string, isNew = false) {
+  validText(password, 1024);
+  if (isNew && [...password].length < MIN_MASTER_PASSWORD_LENGTH) fail('INVALID_FORMAT');
+}
 export function uuid(value: unknown): string {
   if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)) fail('INVALID_FORMAT');
   return value;

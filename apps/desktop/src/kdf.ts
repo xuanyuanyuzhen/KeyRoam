@@ -1,9 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { VaultError, validText, type ErrorCode } from '@keyroam/core';
-
-export function validateMasterPassword(password: string, isNew: boolean) {
-  validText(password, 1024); if (isNew && [...password].length < 12) throw new VaultError('INVALID_FORMAT');
-}
+import { VaultError, validateMasterPassword, type ErrorCode } from '@keyroam/core';
 export class KdfRunner {
   private active: { reject: (error: Error) => void; cancelled: boolean; cancellation: Promise<unknown> } | undefined;
   cancel() {
@@ -13,7 +9,7 @@ export class KdfRunner {
     active.reject(new VaultError('CANCELLED'));
   }
   derive(password: string, salt: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
-    validateMasterPassword(password, false);
+    validateMasterPassword(password);
     if (this.active) throw new VaultError('BUSY');
     if (salt.length !== 16) throw new VaultError('INVALID_FORMAT');
     const encoded = new TextEncoder().encode(password), input = new Uint8Array(16 + encoded.length); input.set(salt); input.set(encoded, 16); encoded.fill(0);

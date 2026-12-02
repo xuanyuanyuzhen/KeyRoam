@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import vector from './fixtures/v1.json';
-import { decodePayload, strictJson, normalizeOrigin, validatePayload, sameContent, LIMITS, type VaultPayload } from '../packages/core/src/index';
+import { decodePayload, strictJson, normalizeOrigin, validateMasterPassword, validatePayload, sameContent, LIMITS, type VaultPayload } from '../packages/core/src/index';
 import { parseEnvelope, importKey, decryptEnvelope, encryptPayload } from '../packages/crypto/src/envelope';
 
 const fromHex = (hex: string) => Uint8Array.from(Buffer.from(hex, 'hex'));
 const encode = (text: string) => new TextEncoder().encode(text);
 const payload = () => structuredClone(vector.payload) as VaultPayload;
+it('requires eight Unicode scalars for new master passwords and accepts legacy passwords on unlock', () => {
+  expect(() => validateMasterPassword('123456🔑', true)).toThrow('INVALID_FORMAT');
+  expect(() => validateMasterPassword('1234567🔑', true)).not.toThrow();
+  expect(() => validateMasterPassword('short')).not.toThrow();
+});
 describe('v1 authenticated file contract', () => {
   it('reads the independent Python libargon2/OpenSSL full-file vector without changing fields', async () => {
     const parsed = parseEnvelope(fromHex(vector.fileHex));
