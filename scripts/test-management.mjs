@@ -102,6 +102,9 @@ try {
   await chromePage.getByRole('dialog').getByLabel('来源文件的主密码').fill(results[0].password);
   await chromePage.getByRole('dialog').getByRole('button', { name: '预览导入' }).click();
   const preview = chromePage.getByRole('dialog', { name: '确认导入' });
+  await preview.locator('.comparison-field.changed').first().waitFor();
+  assert.deepEqual(await preview.locator('.comparison-field.changed .comparison-label').allTextContents(), ['密码已变更', '密码已变更']);
+  assert.equal(await preview.locator('.comparison-field.changed input[type=password]').count(), 2);
   await preview.getByLabel('处理方式').selectOption('keep-both'); await snap(chromePage, 'conflict-preview');
   await preview.getByRole('button', { name: '确认导入', exact: true }).click(); await preview.waitFor({ state: 'detached' });
   await chromePage.waitForFunction(() => document.querySelectorAll('.account-row').length === 3);

@@ -35,7 +35,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .brand { font-size: 26px; font-weight: 650; letter-spacing: -.03em; }
 .brand-dot { color: var(--accent); }
 .controls { display: flex; gap: 8px; }
-button { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 10px 15px; cursor: pointer; transition: background-color 120ms ease; }
+button { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 15px; cursor: pointer; transition: background-color 120ms ease; }
 button:hover { background: color-mix(in srgb, var(--surface), var(--mint) 12%); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 main { padding: 48px 0 32px; max-width: 680px; }
@@ -66,14 +66,19 @@ input, textarea, select { font: inherit; font-size: 14px; color: var(--text); ba
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 textarea { resize: vertical; }
 input[type="file"] { padding: 8px; }
-button { border-radius: 8px; }
 button:disabled { opacity: .5; cursor: wait; }
+.vault-main button:enabled:active, dialog button:enabled:active { border-color: var(--accent); }
 button.primary { color: var(--bg); background: var(--accent); border-color: transparent; }
+button.primary:enabled:hover { background: color-mix(in srgb, var(--accent), white 14%); }
+:root[data-theme="light"] button.primary:enabled:hover { background: color-mix(in srgb, var(--accent), black 12%); }
+button[data-copied="true"] { border-color: var(--accent); color: var(--accent); }
 .danger { color: #f0a8a1; }
 :root[data-theme="light"] .danger { color: #9b332c; }
 .hint, small { color: var(--muted); font-size: 12px; line-height: 1.65; }
 .desktop-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .desktop-check input { width: 16px; height: 16px; }
+.idle-lock-option { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 32px; margin-bottom: 8px; font-size: 14px; }
+.idle-lock-option input, .desktop-app .idle-lock-option input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }
 .settings-footer { margin-top: 20px; }
 .toolbar, .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .toolbar { justify-content: space-between; gap: 18px; }
@@ -81,9 +86,14 @@ button.primary { color: var(--bg); background: var(--accent); border-color: tran
 .vault-layout { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.6fr); gap: 28px; margin-top: 28px; }
 .account-list { display: flex; flex-direction: column; gap: 2px; max-height: 600px; overflow-y: auto; }
 .account-row { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 5px; border: 0; background: transparent; border-radius: 8px; padding: 13px 10px; }
+.account-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding-right: 3px; }
+.row-fill { color: var(--accent); }
+.account-row[aria-current="true"] { background: color-mix(in srgb, var(--surface), var(--mint) 18%); box-shadow: inset 3px 0 0 var(--accent); }
+.account-list button:focus-visible { outline-offset: -2px; }
 .account-row strong { font-size: 14px; font-weight: 600; }
 .account-row span, .account-row small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .account-detail { min-width: 0; }
+.account-detail[aria-busy="true"] .credential input { visibility: hidden; }
 .credential input { flex: 1; width: 0; min-width: 120px; }
 .credential button { padding: 8px 10px; }
 .account-detail .field { margin: 14px 0; }
@@ -93,12 +103,39 @@ h3 { font-size: 14px; font-weight: 600; margin: 24px 0 8px; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
 dialog { color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 28px; width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 40px); box-shadow: 0 18px 60px var(--shadow); }
 dialog::backdrop { background: rgb(5 12 19 / 65%); }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (transition-behavior: allow-discrete) {
+    dialog {
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 160ms ease-out, transform 160ms ease-out, display 160ms allow-discrete, overlay 160ms allow-discrete;
+    }
+    dialog[open] { opacity: 1; transform: none; }
+    dialog::backdrop {
+      background-color: rgb(5 12 19 / 0%);
+      transition: background-color 160ms ease-out, display 160ms allow-discrete, overlay 160ms allow-discrete;
+    }
+    dialog[open]::backdrop { background-color: rgb(5 12 19 / 65%); }
+    @starting-style {
+      dialog[open] { opacity: 0; transform: translateY(4px); }
+      dialog[open]::backdrop { background-color: rgb(5 12 19 / 0%); }
+    }
+  }
+  .dialog-step { animation: dialog-step-in 140ms ease-out; }
+}
+@keyframes dialog-step-in { from { opacity: .5; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 dialog button + button, form > button + button { margin-left: 8px; }
 .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .comparison > div { min-width: 0; }
 .comparison p { margin: 6px 0; font-size: 14px; overflow-wrap: anywhere; }
+.comparison-field { margin-top: 10px; padding-inline-start: 8px; border-inline-start: 2px solid transparent; }
+.comparison-field.changed { border-color: var(--accent); }
+.comparison-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; color: var(--muted); font-size: 12px; }
+.comparison-label small { color: var(--accent); }
+.comparison-field input { margin: 6px 0; }
 .conflict { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 22px; }
 .popup { width: 390px; min-height: 520px; }
 .popup #app { padding: 16px; }
-.popup .vault-surface { padding: 16px; }
+.popup .notice:empty { min-height: 0; height: 0; margin: 0; }
+.popup .vault-surface { padding: 16px; min-height: 0; margin-bottom: 0; }
 @media(max-width: 600px) { .vault-surface { padding: 20px; } .vault-layout { grid-template-columns: 1fr; gap: 24px; } .account-list { max-height: 240px; } .comparison { grid-template-columns: 1fr; } .toolbar .actions { gap: 6px; } dialog { padding: 22px; } .credential input { flex-basis: 100%; } }

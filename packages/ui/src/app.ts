@@ -1,4 +1,4 @@
-import { LIMITS, MIN_MASTER_PASSWORD_LENGTH, normalizeOrigin, type Entry, type ImportPreview, type ConflictChoice } from '@keyroam/core';
+import { DEFAULT_LOCK_MINUTES, NEVER_LOCK_MINUTES, LIMITS, MIN_MASTER_PASSWORD_LENGTH, normalizeOrigin, type Entry, type ImportPreview, type ConflictChoice } from '@keyroam/core';
 import type { VaultStatus } from '@keyroam/vault';
 import type { VaultApi } from './api';
 import { mountShell } from './shell';
@@ -22,6 +22,15 @@ function input(label: string, value = '', type = 'text') {
 }
 const err = (e: unknown) => messages[(e as { code?: string })?.code ?? ''] ?? '操作未完成，请重试。';
 
+function passwordToggle(control: HTMLInputElement) {
+  const toggle = button('显示密码', () => {
+    const reveal = control.type === 'password';
+    control.type = reveal ? 'text' : 'password';
+    toggle.textContent = reveal ? '隐藏密码' : '显示密码';
+  });
+  return toggle;
+}
+
 export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extension' | 'desktop', version: string) {
   mountShell(root, { platform, version });
   document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
@@ -40,12 +49,24 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
   const stage = node('section', '', 'glass vault-surface'); main.append(notice, stage);
   let status: VaultStatus, epoch = 0, suspended = false, dialog: HTMLDialogElement | undefined, dialogCleanup: (() => void) | undefined;
   let query = '', selected: string | undefined, searchTimer: ReturnType<typeof setTimeout> | undefined, lastTouch = 0, currentOrigin: string | undefined;
+  let detailRevision = 0, inspectionRevision = 0;
+  let desktopPage: 'vault' | 'settings' = 'vault';
+  let leavingDialog: HTMLDialogElement | undefined;
   const popup = platform === 'extension' && location.pathname === '/popup.html';
   if (popup) document.documentElement.classList.add('popup');
   const sidebarSettings = root.querySelector<HTMLButtonElement>('.nav-settings');
   const sidebarLock = root.querySelector<HTMLButtonElement>('.nav-lock');
   const sidebarVault = root.querySelector<HTMLButtonElement>('.nav-vault');
+  const selectPage = (page: typeof desktopPage) => {
+    desktopPage = page;
+    const active = page === 'vault' ? sidebarVault : sidebarSettings;
+    const inactive = page === 'vault' ? sidebarSettings : sidebarVault;
+    active?.setAttribute('aria-current', 'page');
+    inactive?.removeAttribute('aria-current');
+  };
+  selectPage('vault');
   const syncSidebar = (unlocked: boolean, label: string) => {
+    if (!unlocked) selectPage('vault');
     if (sidebarSettings) sidebarSettings.hidden = !unlocked;
     if (sidebarLock) sidebarLock.hidden = !unlocked;
     const stateLabel = root.querySelector('.vault-state');
@@ -55,42 +76,96 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     notice.textContent = message;
     if (dialog) { let alert = dialog.querySelector<HTMLElement>('.dialog-notice'); if (!alert) { alert = node('p', '', 'dialog-notice'); alert.setAttribute('role', 'alert'); dialog.append(alert); } alert.textContent = message; }
   };
-  const closeDialog = () => { dialogCleanup?.(); dialogCleanup = undefined; dialog?.close(); dialog?.remove(); dialog = undefined; };
-  const showDialog = (title: string) => {
-    closeDialog(); const d = node('dialog'); d.setAttribute('aria-label', title); const heading = node('h2', title);
-    const body = node('div', '', 'dialog-body'); d.append(heading, body); root.append(d); dialog = d;
-    d.addEventListener('cancel', e => { e.preventDefault(); closeDialog(); }); d.showModal(); return { d, body };
+  const endDialog = () => {
+    const d = dialog;
+    dialog = undefined;
+    dialogCleanup?.();
+    dialogCleanup = undefined;
+    leavingDialog?.remove();
+    leavingDialog = undefined;
+    d?.close();
+    return d;
+  };
+  const clearDialog = () => endDialog()?.remove();
+  const closeDialog = () => {
+    const d = endDialog();
+    if (!d) return;
+    d.inert = true;
+    const transitions = d.getAnimations();
+    if (!transitions.length) { d.remove(); return; }
+    leavingDialog = d;
+    void Promise.allSettled(transitions.map(t => t.finished)).then(() => {
+      d.remove();
+      if (leavingDialog === d) leavingDialog = undefined;
+    });
+  };
+  const showDialog = (title: string, previous?: HTMLDialogElement) => {
+    const reuse = previous !== undefined && previous === dialog;
+    if (reuse) { dialogCleanup?.(); dialogCleanup = undefined; }
+    else clearDialog();
+    const d = reuse ? previous : node('dialog');
+    d.setAttribute('aria-label', title);
+    const heading = node('h2', title);
+    const body = node('div', '', 'dialog-body');
+    d.replaceChildren(heading, body);
+    if (reuse) {
+      body.classList.add('dialog-step');
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      d.scrollTop = 0;
+    } else {
+      root.append(d);
+      dialog = d;
+      d.addEventListener('cancel', e => { e.preventDefault(); closeDialog(); });
+      d.showModal();
+    }
+    return { d, body };
   };
   const guarded = async (work: () => Promise<void>) => { try { await work(); } catch (e) { tell(err(e)); } };
-  const locked = () => { epoch++; api.cancel(); closeDialog(); selected = undefined; query = ''; syncSidebar(false, '已锁定'); stage.replaceChildren(); if (!suspended) void refresh(); };
-  const lockVault = () => { api.cancel(); closeDialog(); stage.replaceChildren(); syncSidebar(false, '正在锁定…'); void guarded(async () => { await api.call('lock'); await refresh(); }); };
-  if (sidebarSettings) sidebarSettings.onclick = () => { if (status?.state === 'UNLOCKED') settings(); };
-  if (sidebarLock) sidebarLock.onclick = lockVault;
-  if (sidebarVault) sidebarVault.onclick = () => {
-    closeDialog();
-    const focusTarget = stage.querySelector<HTMLInputElement>('input');
-    if (focusTarget) focusTarget.focus();
-    else { stage.tabIndex = -1; stage.focus(); }
+  const locked = () => { epoch++; api.cancel(); clearDialog(); selected = undefined; query = ''; syncSidebar(false, '已锁定'); stage.replaceChildren(); if (!suspended) void refresh(); };
+  const lockVault = () => { epoch++; api.cancel(); clearDialog(); stage.replaceChildren(); syncSidebar(false, '正在锁定…'); void guarded(async () => { await api.call('lock'); await refresh(); }); };
+  const focusPage = () => stage.querySelector<HTMLElement>('.search input, .gate input, h1[tabindex]')?.focus();
+  const navigate = (page: typeof desktopPage) => {
+    if (page === desktopPage) { focusPage(); return; }
+    selectPage(page);
+    clearTimeout(searchTimer);
+    stage.replaceChildren();
+    main.scrollTop = 0;
+    tell('');
+    void refresh(true);
   };
+  if (sidebarSettings) sidebarSettings.onclick = () => navigate('settings');
+  if (sidebarLock) sidebarLock.onclick = lockVault;
+  if (sidebarVault) sidebarVault.onclick = () => navigate('vault');
   api.onEvent(event => {
-    if (event === 'collapsed') { suspended = true; epoch++; api.cancel(); closeDialog(); selected = undefined; query = ''; clearTimeout(searchTimer); stage.replaceChildren(); tell(''); }
+    if (event === 'collapsed') { suspended = true; epoch++; api.cancel(); clearDialog(); selected = undefined; query = ''; selectPage('vault'); clearTimeout(searchTimer); stage.replaceChildren(); tell(''); }
     else if (event === 'expanded') { suspended = false; void refresh(); }
     else if (event === 'locked' || event === 'disconnected') locked();
     else if (event === 'candidate' && status?.state === 'UNLOCKED') void refreshCandidates();
     else if (event === 'changed') {
-      if (dialog?.dataset.kind === 'import') { closeDialog(); tell('密码库已在另一页面更新，请重新预览导入。'); }
+      if (dialog?.dataset.kind === 'import') { clearDialog(); tell('密码库已在另一页面更新，请重新预览导入。'); }
       if (!dialog) void refresh();
     }
   });
-  window.addEventListener('pagehide', () => { epoch++; api.cancel(); closeDialog(); stage.replaceChildren(); });
+  window.addEventListener('pagehide', () => { epoch++; api.cancel(); clearDialog(); stage.replaceChildren(); });
   root.addEventListener('input', e => {
     if (!e.isTrusted || status?.state !== 'UNLOCKED' || Date.now() - lastTouch < 1000) return;
     lastTouch = Date.now(); void api.call('touch').catch(() => {});
   });
 
-  async function refresh() {
+  async function refresh(focus = false) {
+    if (suspended) return;
     const token = ++epoch;
-    try { const next = await api.call<VaultStatus>('status'); if (token !== epoch) return; status = next; syncSidebar(next.state === 'UNLOCKED', next.state === 'UNLOCKED' ? '已解锁' : next.state === 'EMPTY' ? '尚未创建' : next.state === 'RECOVERY_REQUIRED' ? '需要恢复' : '已锁定'); if (next.state === 'UNLOCKED') await showList(token); else showGate(); }
+    try {
+      const next = await api.call<VaultStatus>('status');
+      if (token !== epoch) return;
+      status = next;
+      syncSidebar(next.state === 'UNLOCKED', next.state === 'UNLOCKED' ? '已解锁' : next.state === 'EMPTY' ? '尚未创建' : next.state === 'RECOVERY_REQUIRED' ? '需要恢复' : '已锁定');
+      if (next.state !== 'UNLOCKED') { selected = undefined; query = ''; showGate(); }
+      else if (desktopPage === 'settings') showSettingsPage();
+      else await showList(token);
+      if (focus && token === epoch) focusPage();
+    }
     catch (e) { if (token === epoch) { syncSidebar(false, '读取失败'); stage.replaceChildren(node('h1', '无法打开密码库'), button('重试', () => void refresh())); tell(err(e)); } }
   }
   function showGate() {
@@ -107,13 +182,13 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     const submit = node('button', create ? '创建密码库' : '解锁', 'primary'); submit.type = 'submit'; form.append(submit);
     const cancel = button('取消', () => { api.cancel(); master.control.value = ''; if (confirmation) confirmation.control.value = ''; });
     form.append(cancel); stage.append(form);
-    if (platform !== 'desktop') stage.append(node('p', '仅本机保存 · 闲置自动锁定', 'hint'));
+    if (platform !== 'desktop') stage.append(node('p', status.lockMinutes === NEVER_LOCK_MINUTES ? '仅本机保存 · 已关闭闲置锁定' : '仅本机保存 · 闲置自动锁定', 'hint'));
     if (!create) stage.append(button('恢复上一个副本', () => recoverBackup(), 'recovery-action'));
     form.onsubmit = e => {
       e.preventDefault(); const password = master.control.value;
       if (confirmation && password !== confirmation.control.value) { tell('两次输入的主密码不一致。'); return; }
       master.control.value = ''; if (confirmation) confirmation.control.value = '';
-      submit.disabled = true; submit.textContent = '正在解锁…'; const token = epoch;
+      submit.disabled = true; submit.textContent = create ? '正在创建…' : '正在解锁…'; const token = epoch;
       void guarded(async () => {
         try { await api.derive(create ? 'create' : 'unlock', password); if (token !== epoch) return; tell(''); await refresh(); }
         finally { submit.disabled = false; submit.textContent = create ? '创建密码库' : '解锁'; }
@@ -127,7 +202,7 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     const rows = await api.call<Row[]>('list', { query, ...(currentOrigin ? { origin: currentOrigin } : {}) }); if (token !== epoch) return;
     stage.classList.remove('gate'); stage.replaceChildren();
     const toolbar = node('div', '', 'toolbar'); toolbar.append(node('h1', '密码库'));
-    const actions = node('div', '', 'actions'); actions.append(button('新增账号', () => edit(), 'primary'), ...(popup ? [button('管理页', () => void api.call('openManagement'))] : [button('导入', () => importFile()), button('导出', () => void guarded(exportFile))]), ...(platform === 'desktop' ? [] : [button('设置', () => settings()), button('锁定', lockVault)]));
+    const actions = node('div', '', 'actions'); actions.append(button('新增账号', () => edit(), 'primary'), ...(popup ? [button('管理页', () => void api.call('openManagement'))] : [button('导入', () => importFile()), button('导出', () => void guarded(exportFile))]), ...(platform === 'desktop' ? [] : [button('设置', showSettingsDialog), button('锁定', lockVault)]));
     toolbar.append(actions); stage.append(toolbar);
     if (currentOrigin) stage.append(node('p', `当前网站 ${currentOrigin}`, 'site-line'));
     if (platform === 'extension') {
@@ -144,19 +219,58 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     if (platform === 'desktop') { const browser = node('div', '', 'account-browser'); browser.append(search.wrap, list); layout.append(browser, detail); }
     else { stage.append(search.wrap); layout.append(list, detail); }
     stage.append(layout);
-    search.control.oninput = () => { query = search.control.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => void guarded(async () => { const latest = await api.call<Row[]>('list', { query, ...(currentOrigin ? { origin: currentOrigin } : {}) }); if (token === epoch) renderRows(latest); }), 140); };
+    let searchRevision = 0;
+    search.control.oninput = () => {
+      query = search.control.value;
+      const request = ++searchRevision;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => void guarded(async () => {
+        if (token !== epoch) return;
+        const latest = await api.call<Row[]>('list', { query, ...(currentOrigin ? { origin: currentOrigin } : {}) });
+        if (token === epoch && request === searchRevision) renderRows(latest);
+      }), 140);
+    };
     function renderRows(items: Row[]) {
-      list.replaceChildren(); detail.replaceChildren();
-      if (!items.length) { detail.append(node('h2', query ? '没有匹配的账号' : '还没有账号'), node('p', query ? '试试名称、登录名或网站。' : '新增一个账号，或导入已有的 KeyRoam 加密文件。', 'hint')); return; }
+      list.replaceChildren();
+      if (!items.length) {
+        selected = undefined;
+        detailRevision++;
+        delete detail.dataset.entryId;
+        detail.inert = false;
+        detail.removeAttribute('aria-busy');
+        detail.replaceChildren(node('h2', query ? '没有匹配的账号' : '还没有账号'), node('p', query ? '试试名称、登录名或网站。' : '新增一个账号，或导入已有的 KeyRoam 加密文件。', 'hint'));
+        return;
+      }
       selected = items.some(item => item.id === selected) ? selected : items[0]!.id;
       let shown = 0;
       const more = button('显示更多', () => appendPage());
       function appendPage() {
         more.remove();
         for (const row of items.slice(shown, shown + 100)) {
-          const item = button('', () => { selected = row.id; for (const sibling of list.querySelectorAll('.account-row')) sibling.removeAttribute('aria-current'); item.setAttribute('aria-current', 'true'); void api.call('touch').catch(() => {}); void guarded(() => showDetail(row.id, detail, token)); }); item.className = 'account-row';
+          const selectRow = () => {
+            inspectionRevision++;
+            selected = row.id;
+            list.querySelector('.account-row[aria-current]')?.removeAttribute('aria-current');
+            item.setAttribute('aria-current', 'true');
+            void api.call('touch').catch(() => {});
+            void guarded(() => showDetail(row.id, detail, token));
+          };
+          const item = button('', selectRow, 'account-row');
           if (row.id === selected) item.setAttribute('aria-current', 'true');
-          item.append(node('strong', row.title), node('span', row.username), node('small', row.matched ? '匹配当前网站' : row.sites.map(s => new URL(s.origin).host).join(' · ') || '未关联网站')); list.append(item);
+          item.append(node('strong', row.title), node('span', row.username), node('small', row.matched ? '匹配当前网站' : row.sites.map(s => new URL(s.origin).host).join(' · ') || '未关联网站'));
+          if (popup && row.matched && currentOrigin) {
+            const siteLogin = row.sites.find(site => site.origin === currentOrigin)?.usernameOverride ?? row.username;
+            const group = node('div', '', 'account-item');
+            const fill = button('填写', () => {
+              selectRow();
+              void guarded(() => inspect(row.id, row.title, siteLogin));
+            }, 'row-fill');
+            fill.setAttribute('aria-label', `填写 ${row.title}（${siteLogin}）`);
+            group.append(item, fill);
+            list.append(group);
+          } else {
+            list.append(item);
+          }
         }
         shown += 100; if (shown < items.length) list.append(more);
       }
@@ -166,31 +280,68 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     renderRows(rows);
   }
   async function showDetail(id: string, area: HTMLElement, token: number) {
-    const entry = await api.call<Entry>('get', { id }); if (token !== epoch || selected !== id) return;
+    if (area.dataset.entryId === id && !area.inert) return;
+    area.inert = true;
+    area.setAttribute('aria-busy', 'true');
+    const request = ++detailRevision;
+    let entry: Entry;
+    try {
+      entry = await api.call<Entry>('get', { id });
+    } catch (error) {
+      if (request !== detailRevision || token !== epoch || selected !== id) return;
+      delete area.dataset.entryId;
+      area.replaceChildren(button('重新读取账号', () => void guarded(() => showDetail(id, area, token))));
+      throw error;
+    } finally {
+      if (request === detailRevision) {
+        area.inert = false;
+        area.removeAttribute('aria-busy');
+      }
+    }
+    if (request !== detailRevision || token !== epoch || selected !== id) return;
+    area.dataset.entryId = id;
     area.replaceChildren(node('h2', entry.title));
     if (currentOrigin) {
       const site = entry.sites.find(s => s.origin === currentOrigin);
-      area.append(site ? button('填写到当前网站', () => void guarded(() => inspect(entry.id)), 'primary') : button('关联当前网站', () => bindSite(entry)));
-      if (site?.usernameOverride) area.append(button('复制本站登录名', () => void guarded(() => copy(entry.id, 'username', currentOrigin))));
+      area.append(site ? button('填写到当前网站', () => void guarded(() => inspect(entry.id, entry.title, site.usernameOverride ?? entry.username)), 'primary') : button('关联当前网站', () => bindSite(entry)));
+      if (site?.usernameOverride) area.append(copyButton('复制本站登录名', id, 'username', currentOrigin));
     }
     const username = input('登录名', entry.username); username.control.readOnly = true; username.wrap.classList.add('credential');
     const password = input('密码', entry.password, 'password'); password.control.readOnly = true; password.wrap.classList.add('credential');
-    username.wrap.append(button('复制登录名', () => void guarded(() => copy(id, 'username'))));
-    password.wrap.append(button('显示密码', () => { const show = password.control.type === 'password'; password.control.type = show ? 'text' : 'password'; password.wrap.querySelector('button')!.textContent = show ? '隐藏密码' : '显示密码'; }), button('复制密码', () => void guarded(() => copy(id, 'password'))));
+    username.wrap.append(copyButton('复制登录名', id, 'username'));
+    password.wrap.append(passwordToggle(password.control), copyButton('复制密码', id, 'password'));
     area.append(username.wrap, password.wrap);
     if (entry.sites.length) { area.append(node('h3', '关联网站')); for (const site of entry.sites) area.append(node('p', `${site.origin}${site.usernameOverride ? ` · ${site.usernameOverride}` : ''}`, 'site-line')); }
     if (entry.notes) area.append(node('h3', '备注'), node('p', entry.notes, 'notes'));
     const actions = node('div', '', 'actions'); actions.append(button('编辑', () => edit(entry)), button('删除', () => confirmDelete(entry), 'danger')); area.append(actions);
   }
-  async function copy(id: string, field: 'username' | 'password', origin?: string) {
-    const token = epoch; const entry = await api.call<Entry>('get', { id }); if (token !== epoch) return;
-    const value = field === 'username' && origin ? entry.sites.find(site => site.origin === origin)?.usernameOverride ?? entry.username : entry[field];
-    await navigator.clipboard.writeText(value); await api.call('touch'); tell(`已复制${field === 'password' ? '密码' : '登录名'}。`);
+  function copyButton(label: string, id: string, field: 'username' | 'password', origin?: string) {
+    let reset: ReturnType<typeof setTimeout>;
+    const control = button(label, () => void guarded(async () => {
+      const token = epoch;
+      const entry = await api.call<Entry>('get', { id });
+      if (token !== epoch || selected !== id || !control.isConnected || control.closest('[inert]')) return;
+      const value = field === 'username' && origin ? entry.sites.find(site => site.origin === origin)?.usernameOverride ?? entry.username : entry[field];
+      await navigator.clipboard.writeText(value);
+      if (token !== epoch || selected !== id || !control.isConnected) return;
+      control.textContent = '已复制';
+      control.dataset.copied = 'true';
+      tell(`已复制${field === 'password' ? '密码' : '登录名'}。`);
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        control.textContent = label;
+        delete control.dataset.copied;
+      }, 1200);
+      await api.call('touch');
+    }));
+    return control;
   }
-  async function inspect(id: string) {
+  async function inspect(id: string, title: string, username: string) {
     const token = epoch;
-    const inspection = await api.call<{ token: string; origin: string; groups: Array<{ id: string; label: string }> }>('site.inspect', { id }); if (token !== epoch) return;
-    const { body } = showDialog('确认填写'); body.append(node('p', inspection.origin), node('p', '仅填写选中的字段，不提交表单。', 'hint'));
+    const request = ++inspectionRevision;
+    const inspection = await api.call<{ token: string; origin: string; groups: Array<{ id: string; label: string }> }>('site.inspect', { id });
+    if (request !== inspectionRevision || token !== epoch || selected !== id || dialog) return;
+    const { body } = showDialog('确认填写'); body.append(node('p', `${title} · ${username}`), node('p', inspection.origin), node('p', '仅填写选中的字段，不提交表单。', 'hint'));
     const label = node('label', '', 'field'); label.append(node('span', '目标字段')); const select = node('select');
     if (inspection.groups.length > 1) select.append(new Option('请选择字段组', ''));
     for (const group of inspection.groups) select.append(new Option(group.label, group.id)); label.append(select); body.append(label);
@@ -212,7 +363,7 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     const rows = await api.call<Row[]>('list', { origin: candidate.origin }); const revision = (await api.call<VaultStatus>('status')).revision!; if (token !== epoch) return;
     const { body } = showDialog('确认保存登录'); body.append(node('p', `检测到提交：${candidate.origin}`), node('p', '这不代表登录成功。记录 2 分钟后过期。', 'hint'));
     const username = input('登录名', candidate.username), password = input('密码', candidate.password, 'password'); username.control.readOnly = password.control.readOnly = true;
-    password.wrap.append(button('显示', () => { password.control.type = password.control.type === 'password' ? 'text' : 'password'; }));
+    password.wrap.append(passwordToggle(password.control));
     const title = input('账号名称', new URL(candidate.origin).hostname); body.append(username.wrap, password.wrap, title.wrap);
     const label = node('label', '', 'field'), choice = node('select'); label.append(node('span', '保存方式')); choice.append(new Option('另存为新账号', ''));
     for (const row of rows.filter(r => r.sites.some(s => s.origin === candidate.origin))) choice.append(new Option(`更新 ${row.title}（影响 ${row.sites.length} 个关联网站）`, row.id));
@@ -226,7 +377,7 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     const siteLabel = node('label', '', 'field'); siteLabel.append(node('span', '关联网站'), sites, node('small', '每行一个 HTTPS 网站。单独登录名写在 | 后面。'));
     const notes = node('textarea'); notes.value = entry?.notes ?? ''; notes.rows = 3; const notesLabel = node('label', '', 'field'); notesLabel.append(node('span', '备注'), notes);
     for (const field of [title, username, password]) field.control.required = true;
-    password.wrap.append(button('显示密码', () => { password.control.type = password.control.type === 'password' ? 'text' : 'password'; }));
+    password.wrap.append(passwordToggle(password.control));
     form.append(title.wrap, username.wrap, password.wrap, siteLabel, notesLabel);
     form.append(node('p', '锁定会清除未保存的内容。', 'hint'));
     const save = node('button', '保存', 'primary'); save.type = 'submit'; form.append(save, button('取消', closeDialog)); body.append(form);
@@ -245,29 +396,58 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     const revision = status.revision!, { body } = showDialog('删除账号'); body.append(node('p', `删除“${entry.title}”及其网站关联？旧导出文件再次导入时仍可能恢复此账号。`));
     body.append(button('删除账号', () => void guarded(async () => { await api.call('delete', { id: entry.id, revision }); closeDialog(); tell('账号已删除。'); await refresh(); }), 'danger'), button('取消', closeDialog));
   }
-  function settings() {
-    const { body } = showDialog('设置'); const minutes = input('闲置锁定（分钟）', String(status.lockMinutes), 'number'); minutes.control.min = '1'; minutes.control.max = '120';
-    const security = platform === 'desktop' ? node('section', '', 'settings-section') : body;
-    if (platform === 'desktop') { security.append(node('h3', '密码库安全')); body.append(security); }
-    security.append(minutes.wrap, button('保存锁定时间', () => void guarded(async () => { await api.call('settings', { minutes: Number(minutes.control.value) }); closeDialog(); tell('锁定时间已更新。'); await refresh(); })), button('修改主密码', () => changePassword()));
-    security.append(node('p', '三个入口各自保存，使用加密文件手动互通。建议定期导出备份。', 'hint'));
-    if (platform === 'desktop') {
-      const desktop = node('section', '', 'settings-section'); desktop.append(node('h3', '桌面行为')); body.append(desktop);
-      void guarded(async () => {
-        const settings = await api.call<{ closeToBookmark: boolean; autostart: boolean }>('desktop.settings');
-        if (!desktop.isConnected) return;
-        const close = node('label', '', 'field'), choice = node('select');
-        choice.setAttribute('aria-label', '点击窗口关闭按钮');
-        for (const [value, label] of [['bookmark', '收起为侧边书签'], ['exit', '直接退出程序']]) { const option = node('option', label); option.value = value!; choice.append(option); }
-        choice.value = settings.closeToBookmark ? 'bookmark' : 'exit'; close.append(node('span', '点击窗口关闭按钮'), choice);
-        const startup = node('label', '', 'desktop-check'), check = node('input'); check.type = 'checkbox'; check.checked = settings.autostart; startup.append(check, node('span', '开机自启为书签'));
-        desktop.append(close, startup, node('p', '浮签按默认顺序显示账号；右键系统托盘图标可锁定或退出。', 'hint'), button('保存桌面设置', () => void guarded(async () => {
-          await api.call('desktop.settings', { closeToBookmark: choice.value === 'bookmark', autostart: check.checked });
-          tell('桌面设置已保存。');
-        })));
-      });
-    }
+  function securitySettings(body: HTMLElement, previous?: HTMLDialogElement) {
+    const never = node('input'); never.type = 'checkbox'; never.checked = status.lockMinutes === NEVER_LOCK_MINUTES;
+    const option = node('label', '', 'idle-lock-option');
+    option.append(never, node('span', '永不锁定'));
+    const minutes = input('闲置锁定（分钟）', String(never.checked ? DEFAULT_LOCK_MINUTES : status.lockMinutes), 'number');
+    minutes.control.min = '1'; minutes.control.max = '120'; minutes.control.required = true;
+    const hint = node('p', platform === 'desktop' ? '仍可手动锁定。退出程序后，下次打开需输入主密码。' : '仍可手动锁定。重启浏览器后需输入主密码。', 'hint');
+    const syncOption = () => { minutes.control.disabled = never.checked; hint.hidden = !never.checked; };
+    never.onchange = syncOption; syncOption();
+    const actions = node('div', '', 'actions');
+    actions.append(button('保存锁定时间', () => void guarded(async () => {
+      if (!minutes.control.reportValidity()) return;
+      await api.call('settings', { minutes: never.checked ? NEVER_LOCK_MINUTES : minutes.control.valueAsNumber });
+      if (!body.isConnected || (previous && previous !== dialog)) return;
+      if (previous) closeDialog();
+      tell('锁定时间已更新。');
+      if (previous) await refresh();
+    })), button('修改主密码', () => changePassword(previous)));
+    body.append(minutes.wrap, option, hint, actions, node('p', '三个入口各自保存，使用加密文件手动互通。建议定期导出备份。', 'hint'));
+  }
+  function showSettingsDialog() {
+    const { body, d } = showDialog('设置');
+    securitySettings(body, d);
     const footer = node('div', '', 'actions settings-footer'); footer.append(button('关闭', closeDialog)); body.append(footer);
+  }
+  function showSettingsPage() {
+    const heading = node('h1', '设置'); heading.tabIndex = -1;
+    const toolbar = node('div', '', 'toolbar'); toolbar.append(heading);
+    const body = node('div', '', 'settings-page');
+    const security = node('section', '', 'settings-section');
+    const desktop = node('section', '', 'settings-section');
+    security.append(node('h2', '密码库安全')); desktop.append(node('h2', '桌面行为'));
+    body.append(security, desktop);
+    stage.classList.remove('gate'); stage.replaceChildren(toolbar, body);
+    securitySettings(security);
+    void loadDesktopSettings(desktop).catch(e => { if (desktop.isConnected) tell(err(e)); });
+  }
+  async function loadDesktopSettings(desktop: HTMLElement) {
+    const settings = await api.call<{ closeToBookmark: boolean; autostart: boolean }>('desktop.settings');
+    if (!desktop.isConnected) return;
+    const close = node('label', '', 'field'), choice = node('select');
+    choice.setAttribute('aria-label', '点击窗口关闭按钮');
+    for (const [value, label] of [['bookmark', '收起为侧边书签'], ['exit', '直接退出程序']] as const) {
+      const option = node('option', label); option.value = value; choice.append(option);
+    }
+    choice.value = settings.closeToBookmark ? 'bookmark' : 'exit'; close.append(node('span', '点击窗口关闭按钮'), choice);
+    const startup = node('label', '', 'desktop-check'), check = node('input');
+    check.type = 'checkbox'; check.checked = settings.autostart; startup.append(check, node('span', '开机自启为书签'));
+    desktop.append(close, startup, node('p', '右键系统托盘图标可锁定密码库或退出程序。', 'hint'), button('保存桌面设置', () => void guarded(async () => {
+      await api.call('desktop.settings', { closeToBookmark: choice.value === 'bookmark', autostart: check.checked });
+      if (desktop.isConnected) tell('桌面设置已保存。');
+    })));
   }
   function recoverBackup() {
     const { body } = showDialog('恢复上一个副本'); const form = node('form'), password = input('恢复副本的主密码', '', 'password'); password.control.required = true;
@@ -277,11 +457,12 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
       void guarded(async () => { try { await api.derive('recover', pass); closeDialog(); tell('已恢复上一个副本。'); await refresh(); } finally { confirm.disabled = false; } });
     };
   }
-  function changePassword() {
-    const { body } = showDialog('修改主密码'); const form = node('form'), first = input('新主密码', '', 'password'), second = input('再次输入新主密码', '', 'password');
+  function changePassword(previous?: HTMLDialogElement) {
+    const { body } = showDialog('修改主密码', previous); const form = node('form'), first = input('新主密码', '', 'password'), second = input('再次输入新主密码', '', 'password');
     first.control.required = second.control.required = true; first.control.autocomplete = second.control.autocomplete = 'new-password';
     form.append(first.wrap, second.wrap, node('p', passwordHint + '旧导出文件和上一个恢复副本仍使用旧密码。', 'hint'));
     const submit = node('button', '修改主密码', 'primary'); submit.type = 'submit'; form.append(submit, button('取消', closeDialog)); body.append(form); dialogCleanup = () => api.cancel();
+    first.control.focus();
     form.onsubmit = e => { e.preventDefault(); if (first.control.value !== second.control.value) { tell('两次输入不一致。'); return; } const password = first.control.value; first.control.value = second.control.value = ''; submit.disabled = true;
       void guarded(async () => { try { await api.derive('rekey', password); closeDialog(); tell('主密码已修改。'); await refresh(); } finally { submit.disabled = false; } });
     };
@@ -293,32 +474,70 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     setTimeout(() => URL.revokeObjectURL(url), 10000); tell('已发起加密文件导出。请妥善保存主密码。');
   }
   function importFile() {
-    const { body } = showDialog('导入加密文件'); const form = node('form'), file = input('KeyRoam 文件', '', 'file'), password = input('来源文件的主密码', '', 'password');
+    const { body, d } = showDialog('导入加密文件'); const form = node('form'), file = input('KeyRoam 文件', '', 'file'), password = input('来源文件的主密码', '', 'password');
     file.control.accept = '.keyroam'; file.control.required = password.control.required = true;
     form.append(file.wrap, password.wrap, node('p', '本地缺失于源文件的账号会保留。导入结果使用当前密码库的主密码。', 'hint'));
     const submit = node('button', '预览导入', 'primary'); submit.type = 'submit'; form.append(submit, button('取消', closeDialog)); body.append(form); dialogCleanup = () => api.cancel();
     form.onsubmit = e => { e.preventDefault(); const selected = file.control.files?.[0]; if (!selected) return; if (selected.size > LIMITS.file) { tell(messages.LIMIT_EXCEEDED!); return; }
       const pass = password.control.value; password.control.value = ''; submit.disabled = true; const token = epoch;
-      void guarded(async () => { try { const bytes = new Uint8Array(await selected.arrayBuffer()); if (token !== epoch) return; const preview = await api.derive('import', pass, bytes); if (token === epoch && preview) await previewImport(preview); } finally { submit.disabled = false; } });
+      void guarded(async () => {
+        try {
+          const bytes = new Uint8Array(await selected.arrayBuffer());
+          if (token !== epoch || dialog !== d) return;
+          const preview = await api.derive('import', pass, bytes);
+          if (preview && token === epoch && dialog === d) await previewImport(preview, d);
+        } finally { submit.disabled = false; }
+      });
     };
   }
-  async function previewImport(preview: ImportPreview) {
+  async function previewImport(preview: ImportPreview, previous: HTMLDialogElement) {
     const token = epoch;
-    const conflicts = await api.call<Array<{ conflictId: string; targetGroupId: string; changedFields: string[]; local: Entry; incoming: Entry }>>('importDetails', { id: preview.planId }); if (token !== epoch) return;
-    const { body, d } = showDialog('确认导入'); d.dataset.kind = 'import'; dialogCleanup = () => { void api.call('cancelImport').catch(() => {}); };
-    body.append(node('p', `新增 ${preview.added} 条，相同 ${preview.skipped} 条，需要选择 ${conflicts.length} 条。`));
+    const { body, d } = showDialog('确认导入', previous);
+    d.dataset.kind = 'import';
+    dialogCleanup = () => { void api.call('cancelImport').catch(() => {}); };
+    body.append(node('p', '正在读取导入差异…'), button('取消', closeDialog));
+    const conflicts = await api.call<Array<{ conflictId: string; targetGroupId: string; changedFields: string[]; local: Entry; incoming: Entry }>>('importDetails', { id: preview.planId });
+    if (token !== epoch || dialog !== d) return;
+    body.replaceChildren(node('p', `新增 ${preview.added} 条，相同 ${preview.skipped} 条，需要选择 ${conflicts.length} 条。`));
     const choices: Record<string, ConflictChoice> = {};
+    const groupSizes = new Map<string, number>();
+    for (const { targetGroupId } of conflicts) groupSizes.set(targetGroupId, (groupSizes.get(targetGroupId) ?? 0) + 1);
     for (const conflict of conflicts) {
       const group = node('section', '', 'conflict'); group.append(node('h3', conflict.local.title));
       const show = node('div', '', 'comparison');
       for (const [label, entry] of [['本地', conflict.local], ['导入', conflict.incoming]] as const) {
-        const side = node('div'); side.append(node('strong', label), node('p', entry.title), node('p', entry.username));
-        const secret = input('密码', entry.password, 'password'); secret.control.readOnly = true; secret.wrap.append(button('显示', () => { secret.control.type = secret.control.type === 'password' ? 'text' : 'password'; }));
-        side.append(secret.wrap, node('p', entry.notes || '无备注', 'notes'), node('p', entry.sites.map(s => `${s.origin}${s.usernameOverride ? ` | ${s.usernameOverride}` : ''}`).join('\n'), 'notes')); show.append(side);
+        const side = node('div');
+        side.append(node('strong', label));
+        const fields = [
+          ['title', '名称', entry.title], ['username', '登录名', entry.username],
+          ['password', '密码', entry.password], ['notes', '备注', entry.notes || '无备注'],
+          ['sites', '关联网站', entry.sites.map(s => s.origin + (s.usernameOverride ? ' | ' + s.usernameOverride : '')).join('\n') || '未关联网站'],
+        ] as const;
+        for (const [key, caption, value] of fields) {
+          const field = node('div', '', 'comparison-field');
+          const name = node('span', caption, 'comparison-label');
+          if (conflict.changedFields.includes(key)) {
+            field.classList.add('changed');
+            name.append(node('small', '已变更'));
+          }
+          field.append(name);
+          if (key === 'password') {
+            const secret = node('input');
+            secret.type = 'password';
+            secret.readOnly = true;
+            secret.value = value;
+            secret.setAttribute('aria-label', label + '密码');
+            field.append(secret, passwordToggle(secret));
+          } else {
+            field.append(node('p', value, 'notes'));
+          }
+          side.append(field);
+        }
+        show.append(side);
       }
       group.append(show); const label = node('label', '', 'field'); label.append(node('span', '处理方式')); const select = node('select');
       select.append(new Option('请选择', ''));
-      for (const [value, text] of [['keep-local', '保留本地'], ['use-incoming', '使用导入版本'], ['keep-both', '保留两份'], ...(conflicts.filter(c => c.targetGroupId === conflict.targetGroupId).length > 1 ? [['skip', '跳过本条来源']] : [])]) select.append(new Option(text!, value!));
+      for (const [value, text] of [['keep-local', '保留本地'], ['use-incoming', '使用导入版本'], ['keep-both', '保留两份'], ...(groupSizes.get(conflict.targetGroupId)! > 1 ? [['skip', '跳过本条来源']] : [])]) select.append(new Option(text!, value!));
       select.onchange = () => { if (select.value) choices[conflict.conflictId] = select.value as ConflictChoice; else delete choices[conflict.conflictId]; };
       label.append(select); group.append(label); body.append(group);
     }

@@ -36,7 +36,7 @@ async function settings(page, policy) {
   assert.equal(await page.getByLabel('开机自启为书签').isChecked(), false);
   await page.getByRole('button', { name: '保存桌面设置' }).click();
   await page.getByText('桌面设置已保存。', { exact: true }).first().waitFor();
-  await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: '密码库', exact: true }).click();
 }
 try {
   page = await launch();
@@ -50,7 +50,7 @@ try {
   await page.screenshot({ path: path.join(output, 'settings.png') });
   await page.getByLabel('闲置锁定（分钟）').fill('1');
   await page.getByRole('button', { name: '保存锁定时间' }).click();
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.getByText('锁定时间已更新。', { exact: true }).waitFor();
   await writeFile(stage, 'collapsing');
   sampler = spawn('powershell.exe', ['-NoProfile', '-File', path.join(root, 'scripts/sample-memory.ps1'), '-RootPid', String(app.pid), '-OutputFile', csv, '-StageFile', stage, '-StopFile', stop], { windowsHide: true, stdio: 'inherit' });
   close(); await page.getByRole('button', { name: '展开 KeyRoam' }).waitFor();
@@ -120,6 +120,9 @@ try {
   await page.waitForFunction(w => innerWidth <= w + 1 && Number(getComputedStyle(document.querySelector('.bookmark-suffix')).opacity) === 0, width);
   for (let cycle = 0; cycle < 4; cycle++) {
     await bookmark.click(); await page.getByRole('button', { name: '设置', exact: true }).waitFor();
+    const expanded = native(cycle === 0 ? 'Cover' : 'Read');
+    assert.equal(expanded.Topmost, false, 'An expanded vault must release the bookmark topmost flag');
+    if (cycle === 0) assert.equal(expanded.CoveredByOrdinaryWindow, true, 'An ordinary overlapping window must be able to cover the vault');
     assert.ok(await page.evaluate(() => innerWidth) >= 600, 'Expanding restores a usable main window, including after minimizing');
     if (cycle === 1) { native('Maximize'); await delay(150); }
     if (cycle === 2) { native('Minimize'); await delay(150); }
@@ -131,6 +134,7 @@ try {
   await page.mouse.move(-1, -1); await writeFile(stage, 'bookmark-idle'); await delay(65000);
   await page.getByRole('button', { name: '展开 KeyRoam' }).click();
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
+  assert.equal(native().Topmost, false, 'An expanded locked vault must also release topmost');
   assert.ok(await page.evaluate(() => innerWidth) >= 380);
   await writeFile(stage, 'expanded-locked');
   await page.getByLabel('主密码', { exact: true }).fill('scale test only master passphrase');

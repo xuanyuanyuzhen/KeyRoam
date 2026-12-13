@@ -18,3 +18,7 @@ export interface EncryptedStore {
   commit(expectedRevision: string | null, bytes: Uint8Array<ArrayBuffer>): Promise<{ revision: string }>;
 }
 export const DEFAULT_LOCK_MINUTES = 15;
+export const NEVER_LOCK_MINUTES = 0;
+export function validLockMinutes(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= NEVER_LOCK_MINUTES && value <= 120;
+}

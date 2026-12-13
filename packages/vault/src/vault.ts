@@ -1,6 +1,6 @@
-import { DEFAULT_LOCK_MINUTES, VaultError, fail, validateEntry, prepareMerge, commitMerge, normalizeOrigin, type EncryptedStore, type Entry, type VaultPayload, type ImportPreview, type ConflictChoice } from '@keyroam/core';
+import { DEFAULT_LOCK_MINUTES, NEVER_LOCK_MINUTES, validLockMinutes, VaultError, fail, validateEntry, prepareMerge, commitMerge, normalizeOrigin, type EncryptedStore, type Entry, type VaultPayload, type ImportPreview, type ConflictChoice } from '@keyroam/core';
 import { parseEnvelope, importKey, encryptPayload, decryptEnvelope, type Envelope } from '@keyroam/crypto';
-import { expired, sampleClock, type Clock, type Deadline } from './clock';
+import { expired, expiresAt, sampleClock, type Clock, type Deadline } from './clock';
 
 export type KdfKind = 'create' | 'unlock' | 'rekey' | 'import' | 'recover';
 export type VaultStatus = { state: 'EMPTY' | 'LOCKED' | 'UNLOCKING' | 'UNLOCKED' | 'RECOVERY_REQUIRED'; generation: string; revision: string | null; lockMinutes: number };
@@ -22,7 +22,7 @@ export class Vault {
   constructor(readonly store: EncryptedStore, private now: () => Clock = sampleClock) {}
   identity() { return this.generation; }
   requireSession(generation?: string) { this.guard(generation); return this.generation; }
-  sessionExpiresAt() { const s = this.guard(); return s.deadline.start.wall + s.deadline.duration; }
+  sessionExpiresAt() { return this.session ? expiresAt(this.guard().deadline) : null; }
 
   lock() {
     this.session?.raw.fill(0);
@@ -41,13 +41,13 @@ export class Vault {
     const s = this.guard();
     s.deadline.start = s.deadline.last;
   }
-  setLockMinutes(minutes: number) {
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) fail('INVALID_FORMAT');
+  setLockMinutes(minutes: unknown) {
+    if (!validLockMinutes(minutes)) fail('INVALID_FORMAT');
     const s = this.guard(); this.minutes = minutes;
-    s.deadline.duration = minutes * 60000; this.touch();
+    s.deadline = { start: s.deadline.last, last: s.deadline.last, duration: minutes * 60000 };
   }
   configureLockMinutes(minutes: number) {
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) fail('INVALID_FORMAT');
+    if (!validLockMinutes(minutes)) fail('INVALID_FORMAT');
     this.minutes = minutes;
   }
   async status(): Promise<VaultStatus> {
@@ -72,7 +72,14 @@ export class Vault {
     this.guard();
     const plan = this.plan;
     if (!plan || plan.preview.planId !== planId || plan.preview.sessionGeneration !== this.generation || plan.preview.targetRevision !== this.session?.revision) fail('STALE_PLAN');
-    return plan.merge.conflicts.map(conflict => ({ ...conflict, local: structuredClone(plan.merge.target.entries.find(e => e.id === conflict.localId)!), incoming: structuredClone(plan.merge.actions.find(a => a.source.id === conflict.sourceId)!.source) }));
+    if (!plan.merge.conflicts.length) return [];
+    const localById = new Map(plan.merge.target.entries.map(entry => [entry.id, entry]));
+    const incomingById = new Map(plan.merge.actions.map(action => [action.source.id, action.source]));
+    return plan.merge.conflicts.map(conflict => ({
+      ...conflict,
+      local: structuredClone(localById.get(conflict.localId)!),
+      incoming: structuredClone(incomingById.get(conflict.sourceId)!),
+    }));
   }
   async beginKdf(kind: KdfKind, source?: Uint8Array): Promise<KdfTicket> {
     if (this.pending || this.writing) fail('BUSY');
@@ -232,6 +239,7 @@ export class Vault {
   async restore(record: SessionRecord) {
     this.lock();
     const generation = this.generation;
+    if (record.deadline.duration === 0 && this.minutes !== NEVER_LOCK_MINUTES) fail('EXPIRED');
     if (expired(record.deadline, this.now()) || record.key.length !== 32 || !record.key.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) fail('EXPIRED');
     const raw = new Uint8Array(record.key);
     try {

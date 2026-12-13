@@ -14,6 +14,7 @@
   /* Expose only the left half; the opposite tail continues beyond the screen edge. */
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%);
   background: linear-gradient(165deg, #b6ebdf, #aaa7d2 60%, #e0c1ab); color: #182d30;
+  box-shadow: inset 1px 1px 0 rgb(24 45 48 / 62%);
   font-size: 18px; font-weight: 650; opacity: .38;
   transition: width var(--slide), opacity var(--slide); white-space: nowrap;
 }

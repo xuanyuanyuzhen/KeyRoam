@@ -1,6 +1,6 @@
 import { Vault, dispatch, type KdfKind } from '@keyroam/vault';
 import { KdfRunner } from './kdf';
-import { validateMasterPassword, VaultError, type ImportPreview } from '@keyroam/core';
+import { validLockMinutes, validateMasterPassword, VaultError, type ImportPreview } from '@keyroam/core';
 import type { VaultApi } from '@keyroam/ui/api';
 import { DesktopStore } from './store';
 import { invoke } from '@tauri-apps/api/core';
@@ -19,8 +19,9 @@ export class DesktopClient implements VaultApi {
     this.memoryTimer = setTimeout(() => { void invoke('vault_activity', { active: false }); }, 1500);
   }
   constructor() {
-    const minutes = Number(localStorage.getItem('lockMinutes'));
-    if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 120) this.vault.configureLockMinutes(minutes);
+    const saved = localStorage.getItem('lockMinutes');
+    const minutes = Number(saved);
+    if (saved === String(minutes) && validLockMinutes(minutes)) this.vault.configureLockMinutes(minutes);
     void invoke('vault_activity', { active: false });
     void listen<string>('desktop-mode', event => {
       const collapsed = event.payload === 'bookmark';
@@ -34,10 +35,9 @@ export class DesktopClient implements VaultApi {
   onEvent(handler: (event: string) => void) { this.event = handler; }
   private schedule() {
     clearTimeout(this.timer);
-    const record = this.vault.sessionRecord();
-    if (record) {
-      record.key.fill(0);
-      this.timer = setTimeout(() => { this.cancel(); this.vault.lock(); void invoke('vault_activity', { active: false }); this.event('locked'); }, Math.max(0, record.deadline.start.wall + record.deadline.duration - Date.now()));
+    const expiry = this.vault.sessionExpiresAt();
+    if (expiry !== null) {
+      this.timer = setTimeout(() => { this.cancel(); this.vault.lock(); void invoke('vault_activity', { active: false }); this.event('locked'); }, Math.max(0, expiry - Date.now()));
     }
   }
   async call<T = unknown>(method: string, args: Record<string, unknown> = {}): Promise<T> {

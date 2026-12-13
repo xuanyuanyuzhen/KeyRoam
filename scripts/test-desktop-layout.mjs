@@ -25,6 +25,26 @@ async function noOverflow() {
   const overflowing = await page.evaluate(() => [...document.querySelectorAll('html, .desktop-sidebar, .vault-main, .account-browser, .account-list, .account-detail, dialog[open]')].filter(el => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
   assert.deepEqual(overflowing, [], 'Visible panels must not clip horizontal content');
 }
+async function checkGleam(theme) {
+  const content = page.locator('.desktop-content');
+  const position = () => content.evaluate(el => new globalThis.DOMMatrix(getComputedStyle(el, '::before').transform).m41);
+  const start = await position();
+  await page.waitForFunction(x => Math.abs(new globalThis.DOMMatrix(getComputedStyle(document.querySelector('.desktop-content'), '::before').transform).m41 - x) > 60, start);
+  // Record the actual WebView rendering at known phases for visual comparison in both themes.
+  for (const [name, t] of [['start', 0], ['middle', 1800], ['end', 3600]]) {
+    await content.evaluate((el, time) => {
+      const animation = el.getAnimations({ subtree: true }).find(a => a.animationName === 'desktop-gleam');
+      animation.pause(); animation.currentTime = time;
+    }, t);
+    await snap(`gleam-${theme}-${name}`);
+  }
+  await page.getByRole('button', { name: '关闭流光' }).click();
+  assert.equal(await content.evaluate(el => getComputedStyle(el, '::before').content), 'none');
+  await page.getByRole('button', { name: '开启流光' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await content.evaluate(el => getComputedStyle(el, '::before').content), 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+}
 try {
   for (let i = 0; i < 60; i++) { try { browser = await chromium.connectOverCDP('http://127.0.0.1:19224'); break; } catch { await delay(300); } }
   assert.ok(browser);
@@ -65,13 +85,20 @@ try {
   assert.equal(await page.locator('.account-row[aria-current="true"]').count(), 1);
   assert.match(await page.locator('.account-row[aria-current="true"]').textContent(), /工作邮箱/);
   await noOverflow(); await snap('accounts-dark');
+  await checkGleam('dark');
   await page.getByRole('button', { name: '切换到浅色' }).click();
   await snap('accounts-light');
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByLabel('点击窗口关闭按钮').waitFor();
   await noOverflow(); await snap('settings-light');
-  await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await checkGleam('light');
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(await page.locator('.desktop-nav [aria-current="page"]').textContent(), '设置');
+  assert.equal(await page.locator('main h1').evaluate(el => el === document.activeElement), true);
+  await page.getByRole('button', { name: '密码库', exact: true }).click();
+  await page.getByRole('heading', { name: '工作邮箱', exact: true }).waitFor();
+  assert.equal(await page.locator('.desktop-nav [aria-current="page"]').textContent(), '密码库');
   await page.getByRole('button', { name: '切换到深色' }).click();
   await resize(510, 740);
   await noOverflow(); await snap('accounts-narrow');
@@ -89,13 +116,17 @@ try {
   await search.fill('工作邮箱');
   await page.waitForFunction(() => document.querySelectorAll('.account-row').length === 1);
   await page.getByRole('heading', { name: '工作邮箱', exact: true }).waitFor();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.getByLabel('点击窗口关闭按钮').waitFor();
+  await page.getByRole('button', { name: '密码库', exact: true }).click();
+  await page.getByRole('heading', { name: '工作邮箱', exact: true }).waitFor();
+  assert.equal(await search.inputValue(), '工作邮箱');
   await search.fill('不存在的条目');
   await page.waitForFunction(() => document.querySelectorAll('.account-row').length === 0);
   assert.equal(await page.locator('.account-detail input').count(), 0);
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByLabel('点击窗口关闭按钮').waitFor();
   await noOverflow(); await snap('settings-narrow');
-  await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click();
   await page.getByRole('button', { name: '锁定', exact: true }).click();
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
   assert.equal(await page.getByRole('button', { name: '设置', exact: true }).count(), 0);
@@ -111,7 +142,7 @@ try {
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByLabel('点击窗口关闭按钮').waitFor();
   await snap('settings-dark');
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '密码库', exact: true }).click();
   await page.getByRole('button', { name: '切换到浅色' }).click();
   await page.reload();
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
@@ -120,7 +151,7 @@ try {
   execFileSync('powershell.exe', ['-NoProfile', '-File', path.join(root, 'scripts/bookmark-window.ps1'), '-ProcessId', String(app.pid), '-Action', 'Close'], { windowsHide: true });
   for (let i = 0; i < 40 && app.exitCode === null; i++) await delay(200);
   assert.equal(app.exitCode, 0);
-  const result = { result: 'PASS', date: new Date().toISOString(), nativeWindowSizes: sizes, createMismatchAndKeyboard: true, selectionSearchAndEmpty: true, nativeNarrowScrollingAndDialogs: true, lockedUiClearsCredentials: true, themePersistsAfterReload: true, errors, exitCode: app.exitCode };
+  const result = { result: 'PASS', date: new Date().toISOString(), nativeWindowSizes: sizes, createMismatchAndKeyboard: true, selectionSearchAndEmpty: true, narrowScrollingAndDialogs: true, settingsNavigation: true, movingGleamBothThemes: true, lockedUiClearsCredentials: true, themePersistsAfterReload: true, errors, exitCode: app.exitCode };
   await writeFile(path.join(output, 'results.json'), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {

@@ -46,7 +46,7 @@ try {
   await page.getByLabel('点击窗口关闭按钮').selectOption('exit');
   await page.getByRole('button', { name: '保存桌面设置' }).click();
   await page.getByText('桌面设置已保存。', { exact: true }).first().waitFor();
-  await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: '密码库', exact: true }).click();
   await page.screenshot({ path: path.join(output, 'installed.png') });
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
   execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid}).CloseMainWindow()`], { windowsHide: true });

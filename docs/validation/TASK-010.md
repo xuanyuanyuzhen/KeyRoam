@@ -1,5 +1,9 @@
 # TASK-010 桌面浮签、托盘与自启
 
+## R-027 即时伸缩（2026-12-02）
+
+真实 WebView2 最终候选通过。逐帧记录首个可见宽度变化约 13ms，约 186ms 接近全宽，右侧固定、收回途中移回可反向伸出。缩放下收起与伸出两端均完整可见。四次关闭与点击恢复、置顶、65 秒锁定及冷启动通过。截图和逐帧结果见 output/bookmark-instant-final。
+
 ## R-026 新桌面布局兼容回归（2026-12-01）
 
 `KEYROAM_BOOKMARK_OUTPUT=output/bookmark-desktop-ui node scripts/test-bookmark.mjs` PASS，实测b4e79bab657869f4ea49fcd0873aeebd800fc505b98745df24007cd8a98a44e3候选。桌面新增布局样式后，浮签仍正确隐藏主界面；500ms伸出Key、短悬停取消/收回、外部降层遮挡恢复、4轮收起含最大化/最小化、单WebView/清明文DOM、真实65秒锁定、设置持久化、冷启动/退出通过，控制台0。结果及新截图在output/bookmark-desktop-ui；memory.csv不用于资源比较。原生托盘菜单、登录和跨屏/DPI等人工边界未变化。

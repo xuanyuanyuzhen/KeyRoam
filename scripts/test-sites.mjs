@@ -34,7 +34,9 @@ try {
         throw Error('Actual action popup did not open: ' + JSON.stringify((await cdp.send('Target.getTargets', { filter: [{}] })).targetInfos.map(t => ({ type: t.type, url: t.url, id: t.targetId }))) + ' pages=' + context.pages().map(p => p.url()));
       };
       let popup = await openPopup(); await popup.getByText('匹配当前网站', { exact: true }).waitFor();
-      await popup.getByRole('button', { name: '填写到当前网站' }).click(); await popup.getByRole('dialog').getByRole('button', { name: '确认填写', exact: true }).click();
+      await popup.getByRole('button', { name: '填写', exact: true }).click();
+      await popup.getByRole('dialog').getByText('Site Account · site-user', { exact: true }).waitFor();
+      await popup.getByRole('dialog').getByRole('button', { name: '确认填写', exact: true }).click();
       assert.equal(await website.locator('#username').inputValue(), 'site-user'); assert.equal(await website.locator('#password').inputValue(), 'fake-password'); assert.equal(await website.locator('#decoy').inputValue(), '');
       assert.equal(await website.evaluate(() => window.submissions), 0); assert.equal(await website.evaluate(() => window.events), 2);
       await website.screenshot({ path: path.join(output, `${channel}-filled.png`) }); await popup.close();

@@ -9,7 +9,7 @@ export async function dispatch(vault: Vault, command: Command): Promise<unknown>
     case 'status': return vault.status();
     case 'lock': vault.lock(); return null;
     case 'touch': vault.touch(); return null;
-    case 'settings': vault.setLockMinutes(Number(a.minutes)); return null;
+    case 'settings': vault.setLockMinutes(a.minutes); return null;
     case 'begin': return vault.beginKdf(text(a.kind) as KdfKind, a.source as Uint8Array | undefined);
     case 'finish': {
       if (!Array.isArray(a.key) || a.key.length !== 32 || !a.key.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) fail('INVALID_FORMAT');

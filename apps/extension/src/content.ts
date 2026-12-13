@@ -4,7 +4,7 @@
   if (scope.keyRoamContentLoaded) return; scope.keyRoamContentLoaded = true;
   type Group = { id: string; username?: HTMLInputElement; password?: HTMLInputElement; form: HTMLFormElement | null };
   let inspection: { token: string; time: number; href: string; groups: Group[] } | undefined;
-  let captureAuth: { generation: string; expiresAt: number; wall: number; monotonic: number } | undefined;
+  let captureAuth: { generation: string; expiresAt: number | null; wall: number; monotonic: number } | undefined;
   const refreshCapture = async () => {
     captureAuth = undefined;
     try { const status = await chrome.runtime.sendMessage({ type: 'capture.status' }); if (status?.enabled) captureAuth = { generation: status.generation, expiresAt: status.expiresAt, wall: Date.now(), monotonic: performance.now() }; } catch { /* Extension reload or permission removal revokes this document. */ }
@@ -25,7 +25,7 @@
   const set = (input: HTMLInputElement, value: string) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); };
   const propose = async (form?: HTMLFormElement) => {
     const auth = captureAuth;
-    if (!auth || Date.now() >= auth.expiresAt || Date.now() < auth.wall || Math.abs((Date.now() - auth.wall) - (performance.now() - auth.monotonic)) > 2000) return { accepted: false };
+    if (!auth || (auth.expiresAt !== null && !(Date.now() < auth.expiresAt)) || Date.now() < auth.wall || Math.abs((Date.now() - auth.wall) - (performance.now() - auth.monotonic)) > 2000) return { accepted: false };
     const found = groups().filter(g => (!form || g.form === form) && g.username && g.password);
     if (found.length !== 1) return { accepted: false };
     const group = found[0]!;

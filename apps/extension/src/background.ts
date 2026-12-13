@@ -1,5 +1,5 @@
-import { Vault, dispatch, type Command, type SessionRecord } from '@keyroam/vault';
-import { VaultError, fail } from '@keyroam/core';
+import { Vault, dispatch, expiresAt, type Command, type SessionRecord } from '@keyroam/vault';
+import { VaultError, fail, validLockMinutes } from '@keyroam/core';
 import { IndexedDbStore } from './store';
 import { transfer } from './transfer';
 import { Sites } from './sites';
@@ -17,7 +17,7 @@ let queue: Promise<unknown> = Promise.resolve();
 const ready = (async () => {
   await chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
   const preferences = await chrome.storage.local.get<{ lockMinutes?: number }>('lockMinutes');
-  if (Number.isInteger(preferences.lockMinutes) && preferences.lockMinutes! >= 1 && preferences.lockMinutes! <= 120) vault.configureLockMinutes(preferences.lockMinutes!);
+  if (validLockMinutes(preferences.lockMinutes)) vault.configureLockMinutes(preferences.lockMinutes);
   const saved = await chrome.storage.session.get<{ vaultSession?: SessionRecord }>('vaultSession');
   if (saved.vaultSession) {
     try { await vault.restore(saved.vaultSession); } catch { vault.lock(); await chrome.storage.session.remove('vaultSession'); }
@@ -35,7 +35,9 @@ async function persist() {
   if (record) {
     try {
       await chrome.storage.session.set({ vaultSession: record });
-      await chrome.alarms.create('vault-expiry', { when: record.deadline.start.wall + record.deadline.duration });
+      const expiry = expiresAt(record.deadline);
+      if (expiry === null) await chrome.alarms.clear('vault-expiry');
+      else await chrome.alarms.create('vault-expiry', { when: expiry });
     } finally { record.key.fill(0); }
   } else { await chrome.storage.session.remove('vaultSession'); await chrome.alarms.clear('vault-expiry'); }
 }
@@ -134,7 +136,7 @@ chrome.runtime.onConnect.addListener(port => {
         if (status.generation !== generation && request.method !== 'status' && request.method !== 'lock') fail('LOCKED');
         post(port, { requestId: request.requestId, ok: true, value });
         if (['save', 'delete', 'commitImport', 'finish', 'record.confirm', 'site.bind'].includes(request.method)) broadcast('changed', port);
-        if (request.method === 'finish') void capture.notify();
+        if (request.method === 'finish' || request.method === 'settings') void capture.notify();
       } catch (error) {
         const code = error instanceof VaultError ? error.code : 'IO_FAILED';
         if (['LOCKED', 'EXPIRED', 'CANCELLED'].includes(code)) broadcast('locked');

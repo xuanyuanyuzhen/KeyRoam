@@ -7,8 +7,8 @@ export function mountShell(root: HTMLElement, status: RuntimeStatus) {
   root.innerHTML = desktop ? `
     <aside class="desktop-sidebar" aria-label="主导航">
       <div class="desktop-brand"><span class="brand-mark" aria-hidden="true">K</span><span>KeyRoam</span></div>
-      <nav class="desktop-nav" aria-label="密码库操作">
-        <button class="nav-vault" type="button" aria-current="page">密码库</button>
+      <nav class="desktop-nav" aria-label="页面">
+        <button class="nav-vault" type="button">密码库</button>
         <button class="nav-settings" type="button" hidden>设置</button>
       </nav>
       <div class="sidebar-bottom">

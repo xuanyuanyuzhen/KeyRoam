@@ -201,8 +201,13 @@ unsafe extern "system" fn bookmark_proc(
 }
 pub fn expand(window: &WebviewWindow) -> tauri::Result<()> {
     let state = window.state::<Desktop>();
-    state.collapsed.store(false, Ordering::SeqCst);
+    if !state.collapsed.swap(false, Ordering::SeqCst) {
+        window.unminimize()?;
+        window.show()?;
+        return window.set_focus();
+    }
     window.hide()?;
+    window.set_always_on_top(false)?;
     window.set_decorations(true)?;
     window.set_shadow(true)?;
     window.set_resizable(true)?;
@@ -219,11 +224,9 @@ pub fn expand(window: &WebviewWindow) -> tauri::Result<()> {
         window.center()?;
     }
     window.set_skip_taskbar(false)?;
-    window.set_always_on_top(true)?;
     window.unminimize()?;
     window.emit("desktop-mode", "expanded")?;
     window.show()?;
-    pin(window)?;
     window.set_focus()?;
     Ok(())
 }
