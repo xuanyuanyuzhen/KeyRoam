@@ -1,5 +1,6 @@
-import { DEFAULT_LOCK_MINUTES, NEVER_LOCK_MINUTES, validLockMinutes, VaultError, fail, validateEntry, prepareMerge, commitMerge, normalizeOrigin, type EncryptedStore, type Entry, type VaultPayload, type ImportPreview, type ConflictChoice } from '@keyroam/core';
+import { DEFAULT_LOCK_MINUTES, NEVER_LOCK_MINUTES, validLockMinutes, VaultError, fail, validateEntry, prepareMerge, commitMerge, type EncryptedStore, type Entry, type VaultPayload, type ImportPreview, type ConflictChoice } from '@keyroam/core';
 import { parseEnvelope, importKey, encryptPayload, decryptEnvelope, type Envelope } from '@keyroam/crypto';
+import { readDirectory, type DirectoryReader, type AccountPage, type AccountRow, type ReadRequest } from './directory';
 import { expired, expiresAt, sampleClock, type Clock, type Deadline } from './clock';
 
 export type KdfKind = 'create' | 'unlock' | 'rekey' | 'import' | 'recover';
@@ -19,7 +20,7 @@ export class Vault {
   private plan: Plan | undefined;
   private writing = false;
   private minutes = DEFAULT_LOCK_MINUTES;
-  constructor(readonly store: EncryptedStore, private now: () => Clock = sampleClock) {}
+  constructor(readonly store: EncryptedStore, private now: () => Clock = sampleClock, private reader: DirectoryReader = readDirectory) {}
   identity() { return this.generation; }
   requireSession(generation?: string) { this.guard(generation); return this.generation; }
   sessionExpiresAt() { return this.session ? expiresAt(this.guard().deadline) : null; }
@@ -132,18 +133,20 @@ export class Vault {
         const preview: ImportPreview = { planId: crypto.randomUUID(), targetRevision: p.revision!, sessionGeneration: this.generation, sourceVaultId: source.vaultId, sourceDigest, added: merge.added, skipped: merge.skipped, conflicts: structuredClone(merge.conflicts) };
         this.plan = { preview, merge }; return structuredClone(preview);
       }
-      let payload: VaultPayload;
-      if (p.kind === 'create') payload = { schemaVersion: 1, vaultId: crypto.randomUUID(), entries: [], importAliases: [] };
-      else if (p.kind === 'unlock' || p.kind === 'recover') payload = await decryptEnvelope(p.envelope!, key);
-      else payload = await this.readPayload(this.guard());
-      this.checkPending(p);
       let revision = p.revision;
-      if (p.kind === 'recover') {
-        revision = (await this.store.recover(p.recoveryToken!, p.revision!)).revision;
-      } else if (p.kind !== 'unlock') {
+      if (p.kind === 'unlock' || p.kind === 'recover') {
+        await this.reader(p.envelope!, key, { kind: 'verify' });
+        this.checkPending(p);
+        if (p.kind === 'recover') revision = (await this.store.recover(p.recoveryToken!, p.revision!)).revision;
+        else if ((await this.store.read())?.revision !== p.revision) fail('STALE_REVISION');
+      } else {
+        const payload: VaultPayload = p.kind === 'create'
+          ? { schemaVersion: 1, vaultId: crypto.randomUUID(), entries: [], importAliases: [] }
+          : await this.readPayload(this.guard());
+        this.checkPending(p);
         const bytes = await encryptPayload(payload, key, p.salt); this.checkPending(p);
         revision = (await this.store.commit(p.revision, bytes)).revision;
-      } else if ((await this.store.read())?.revision !== p.revision) fail('STALE_REVISION');
+      }
       this.checkPending(p);
       this.establish(key, raw, p.salt, revision!);
       return null;
@@ -154,24 +157,34 @@ export class Vault {
       if (ownsWrite) this.writing = false;
     }
   }
-  private async readPayload(session: Session): Promise<VaultPayload> {
-    const generation = this.generation;
+  private async readEnvelope(session: Session, generation: string) {
     const snapshot = await this.store.read(); this.guard(generation);
     if (!snapshot || snapshot.revision !== session.revision) { this.plan = undefined; fail('STALE_REVISION'); }
-    const payload = await decryptEnvelope(parseEnvelope(snapshot.bytes), session.key); this.guard(generation);
+    return parseEnvelope(snapshot.bytes);
+  }
+  private async readPayload(session: Session): Promise<VaultPayload> {
+    const generation = this.generation;
+    const envelope = await this.readEnvelope(session, generation);
+    this.guard(generation);
+    const payload = await decryptEnvelope(envelope, session.key); this.guard(generation);
     return payload;
   }
-  async list(query = '', origin?: string) {
-    const s = this.guard(); const payload = await this.readPayload(s);
-    const q = query.toLocaleLowerCase();
-    const normalized = origin ? normalizeOrigin(origin) : undefined;
-    return payload.entries.filter(e => [e.title, e.username, ...e.sites.map(site => site.origin)].some(v => v.toLocaleLowerCase().includes(q))).map(e => ({ id: e.id, title: e.title, username: e.username, sites: e.sites, updatedAt: e.updatedAt, matched: e.sites.some(site => site.origin === normalized) })).sort((a, b) => Number(b.matched) - Number(a.matched) || a.title.localeCompare(b.title) || a.username.localeCompare(b.username) || a.id.localeCompare(b.id));
+  private async project(request: ReadRequest) {
+    const session = this.guard(), generation = this.generation, revision = session.revision;
+    const envelope = await this.readEnvelope(session, generation);
+    this.guard(generation);
+    const value = await this.reader(envelope, session.key, request);
+    if (this.guard(generation).revision !== revision) fail('STALE_REVISION');
+    return value;
+  }
+  list(query?: string, origin?: string): Promise<AccountRow[]>;
+  list(query: string, origin: string | undefined, page: number, anchor?: string): Promise<AccountPage>;
+  async list(query = '', origin?: string, page?: number, anchor?: string): Promise<AccountRow[] | AccountPage> {
+    if (page !== undefined && (!Number.isSafeInteger(page) || page < 1)) fail('INVALID_FORMAT');
+    return await this.project({ kind: 'list', query, origin, page, anchor }) as AccountPage | AccountRow[];
   }
   async get(id: string) {
-    const payload = await this.readPayload(this.guard());
-    const entry = payload.entries.find(e => e.id === id);
-    if (!entry) fail('INVALID_FORMAT');
-    return entry;
+    return await this.project({ kind: 'get', id }) as Entry;
   }
   private async write(expected: string, mutate: (payload: VaultPayload) => VaultPayload) {
     if (this.writing) fail('BUSY');

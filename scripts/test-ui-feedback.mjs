@@ -30,7 +30,7 @@ try {
     }));
     const clipboard = [];
     Object.defineProperty(globalThis.navigator, 'clipboard', { value: { writeText: async value => clipboard.push(value) } });
-    const fixture = globalThis.fixture = { clipboard, reads: [], hold: false, state: 'UNLOCKED' };
+    const fixture = globalThis.fixture = { clipboard, reads: [], hold: false, searches: [], holdSearch: false, state: 'UNLOCKED' };
     const api = {
       cancel() {},
       onEvent(handler) { fixture.notify = handler; },
@@ -39,7 +39,11 @@ try {
         if (method === 'site.context') return { origin: site };
         if (method === 'record.status') return { enabled: false };
         if (method === 'record.list') return [];
-        if (method === 'list') return rows.filter(row => row.title.includes(args.query));
+        if (method === 'list') {
+          if (fixture.holdSearch) await new Promise(resolve => fixture.searches.push(resolve));
+          const matches = rows.filter(row => row.title.includes(args.query));
+          return { rows: matches, total: matches.length, page: 1, pageSize: 24 };
+        }
         if (method === 'get') {
           if (fixture.hold) await new Promise(resolve => fixture.reads.push(resolve));
           return rows[Number(args.id)];
@@ -87,7 +91,24 @@ try {
   await detail.getByRole('button', { name: '已复制' }).waitFor();
   assert.deepEqual(await page.evaluate(() => globalThis.fixture.clipboard), ['fixture-2']);
   await detail.getByRole('button', { name: '复制密码' }).waitFor();
-  await page.locator('input[type=search]').fill('不存在');
+  // Let the latest search win even when an earlier result arrives afterwards.
+  const search = page.locator('input[type=search]');
+  await page.evaluate(() => { globalThis.fixture.holdSearch = true; });
+  await search.fill('3');
+  await page.waitForFunction(() => globalThis.fixture.searches.length === 1);
+  await search.fill('4');
+  await page.waitForFunction(() => globalThis.fixture.searches.length === 2);
+  await page.evaluate(() => globalThis.fixture.searches.pop()());
+  await detail.getByRole('heading', { name: '测试邮箱 4' }).waitFor();
+  await page.evaluate(() => {
+    globalThis.fixture.searches.pop()();
+    globalThis.fixture.holdSearch = false;
+  });
+  assert.equal(await row.count(), 1);
+  assert.equal(await row.locator('strong').textContent(), '测试邮箱 4');
+  assert.equal(await detail.locator('h2').textContent(), '测试邮箱 4');
+  assert.equal(await page.locator('.account-list').getAttribute('aria-busy'), null);
+  await search.fill('不存在');
   await detail.getByRole('heading', { name: '没有匹配的账号' }).waitFor();
   assert.equal(await detail.locator('input').count(), 0);
 
@@ -101,6 +122,10 @@ try {
   assert.equal(await page.locator('dialog').count(), 0);
 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // The previous page must not reappear when a search resolves after lock.
+  await page.evaluate(() => { globalThis.fixture.holdSearch = true; });
+  await search.fill('6');
+  await page.waitForFunction(() => globalThis.fixture.searches.length === 1);
   await primary.click();
   await page.getByLabel('密码', { exact: true }).fill('fixture-only');
   await page.getByRole('button', { name: '显示密码', exact: true }).click();
@@ -118,7 +143,11 @@ try {
   });
   assert.deepEqual(exit, { fading: true, dialogs: 0, inputs: 0 });
   await page.getByRole('heading', { name: '解锁密码库' }).waitFor();
-  console.log('PASS: first fill at y=' + Math.round(fill.y) + ', hover, focus, stale reads, local copy, dialog reuse, reduced motion and immediate lock during exit.');
+  await page.evaluate(() => globalThis.fixture.searches.pop()());
+  assert.equal(await row.count(), 0);
+  assert.equal(await detail.count(), 0);
+  assert.equal(await page.getByRole('heading', { name: '解锁密码库' }).count(), 1);
+  console.log('PASS: first fill at y=' + Math.round(fill.y) + ', hover, focus, stale reads/searches, post-lock results, local copy, dialog reuse, reduced motion and immediate lock during exit.');
 } finally {
   await browser.close();
 }

@@ -17,7 +17,13 @@ export async function dispatch(vault: Vault, command: Command): Promise<unknown>
     }
     case 'cancelKdf': vault.cancelKdf(text(a.id)); return null;
     case 'cancelImport': vault.cancelImport(); return null;
-    case 'list': return vault.list(a.query === undefined ? '' : text(a.query), a.origin === undefined ? undefined : text(a.origin));
+    case 'list': {
+      if (a.page !== undefined && typeof a.page !== 'number') fail('INVALID_FORMAT');
+      const query = a.query === undefined ? '' : text(a.query);
+      const origin = a.origin === undefined ? undefined : text(a.origin);
+      if (a.page === undefined) return vault.list(query, origin);
+      return vault.list(query, origin, a.page, a.anchor === undefined ? undefined : text(a.anchor));
+    }
     case 'get': return vault.get(text(a.id));
     case 'save': return vault.save(a.draft as EntryDraft, text(a.revision));
     case 'delete': return vault.delete(text(a.id), text(a.revision));

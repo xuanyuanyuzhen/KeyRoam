@@ -8,7 +8,10 @@ import { chromium } from 'playwright';
 
 const entryCount = Number(process.argv[2] ?? 1000);
 assert.ok([100, 1000, 10000].includes(entryCount), 'Choose 100, 1000, or 10000 entries');
-const root = path.resolve(import.meta.dirname, '..'), output = path.join(root, `output/resources/${entryCount === 1000 ? 'extension' : `extension-${entryCount}`}`);
+const lite = process.argv.includes('--lite');
+const release = lite ? '0.1.0-preview-lite' : '0.1.0-preview';
+const root = path.resolve(import.meta.dirname, '..');
+const output = path.join(root, 'output/resources', lite ? `lite-extension-${entryCount}` : entryCount === 1000 ? 'extension' : `extension-${entryCount}`);
 await mkdir(output, { recursive: true });
 const lockPath = path.join(root, '.test-data/resource-measurement.lock');
 const lock = await open(lockPath, 'wx');
@@ -22,7 +25,7 @@ try {
     const sampler = spawn('powershell.exe', ['-NoProfile', '-File', path.join(root, 'scripts/sample-memory.ps1'), '-RootPid', String(pid), '-OutputFile', csv, '-StageFile', stage, '-StopFile', stop], { windowsHide: true, stdio: 'inherit' });
     try {
       await delay(8000);
-      const { id } = await cdp.send('Extensions.loadUnpacked', { path: path.join(root, 'release/0.1.0-preview/extension') });
+      const { id } = await cdp.send('Extensions.loadUnpacked', { path: path.join(root, 'release', release, 'extension') });
       await writeFile(stage, 'setup-import');
       const page = await context.newPage(), errors = [];
       page.on('pageerror', e => errors.push(e.message));
@@ -44,7 +47,7 @@ try {
         await page.getByRole('button', { name: '解锁', exact: true }).click();
         await page.getByRole('heading', { name: '示例账号 0000', exact: true }).waitFor();
         if (i) samplesMs.push(performance.now() - start);
-        assert.equal(await page.locator('.account-row').count(), 100);
+        assert.equal(await page.locator('.account-row').count(), lite ? 24 : 100);
         if (i < 5) await page.getByRole('button', { name: '锁定', exact: true }).click();
       }
       await writeFile(stage, 'unlocked-5s'); await delay(5000);

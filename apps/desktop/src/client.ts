@@ -2,12 +2,14 @@ import { Vault, dispatch, type KdfKind } from '@keyroam/vault';
 import { KdfRunner } from './kdf';
 import { validLockMinutes, validateMasterPassword, VaultError, type ImportPreview } from '@keyroam/core';
 import type { VaultApi } from '@keyroam/ui/api';
+import { DesktopDirectory } from './directory';
 import { DesktopStore } from './store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 export class DesktopClient implements VaultApi {
-  private vault = new Vault(new DesktopStore());
+  private directory = new DesktopDirectory();
+  private vault = new Vault(new DesktopStore(), undefined, this.directory.read);
   private runner = new KdfRunner();
   private event: (event: string) => void = () => {};
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -58,7 +60,7 @@ export class DesktopClient implements VaultApi {
       throw error;
     }
   }
-  cancel() { this.operation++; this.runner.cancel(); if (this.ticket) this.vault.cancelKdf(this.ticket); this.ticket = undefined; }
+  cancel() { this.directory.cancel(); this.operation++; this.runner.cancel(); if (this.ticket) this.vault.cancelKdf(this.ticket); this.ticket = undefined; }
   async derive(kind: KdfKind, password: string, source?: Uint8Array<ArrayBuffer>): Promise<ImportPreview | null> {
     validateMasterPassword(password, kind === 'create' || kind === 'rekey');
     const operation = ++this.operation;
