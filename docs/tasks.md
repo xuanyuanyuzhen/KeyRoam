@@ -1,6 +1,6 @@
 # KeyRoam 实施任务与状态
 
-- 版本：v1.1-implementation；日期：2026-12-01；基线：KR-PLAN-2026-11-29。
+- 版本：v1.1-implementation；日期：2026-12-13；基线：KR-PLAN-2026-11-29。
 - 本文件是任务状态的唯一入口。用户 R-014 已授权按依赖实施；状态需有实际证据支持。
 - 输入：[需求](proposal.md)、[概要](high-level-design.md)、[契约](detailed-design.md)、[测试](test-plan.md)。执行入口：[prompt.md](prompt.md)。
 
@@ -16,8 +16,8 @@
 | TASK-006 关联、复制与点击填写 | DONE | TASK-005 | [双浏览器真实action/字段测试](validation/TASK-006.md) |
 | TASK-007 按站记录与确认 | DONE | TASK-006 | [双浏览器真实记录链路](validation/TASK-007.md)；原生授权/撤权UI留最终用户验收 |
 | TASK-008 集成与恢复加固 | DONE | TASK-005、TASK-006、TASK-007 | [正式集成/恢复/15分钟闲置/原生派生证据](validation/TASK-008.md)；未覆盖边界已列明 |
-| TASK-010 桌面浮签、托盘与自启 | IN_PROGRESS | TASK-008 | [R-027及历史回归](validation/TASK-010.md)通过：右端隐藏的短浮签（R-027 更新为移入即平滑显示 Key）、原生置顶及外部降层恢复、反复收起/尺寸恢复、锁定/设置/冷启动；用户截图工具原场景、原生托盘菜单与登录自启待人工验收 |
-| TASK-009 打包、资源与用户验收 | IN_PROGRESS | TASK-008、TASK-010 | R-025紧凑桌面布局已按R-026完成真实深浅色/380×540窄窗/三端管理/浮签/安装回归并更新原路径包，现有数据元数据未变；[证据及待测项](validation/TASK-009.md)。新资源矩阵未测，Q-010与人工验收未完成 |
+| TASK-010 桌面浮签、托盘与自启 | IN_PROGRESS | TASK-008 | [轻量版回归](validation/UI-LITE-V1.md)及[既有浮签测试](validation/TASK-010.md)通过。仅浮签置顶，主窗口恢复后可被覆盖。用户截图工具、原生托盘菜单与真实登录自启待人工验收 |
+| TASK-009 打包、资源与用户验收 | IN_PROGRESS | TASK-008、TASK-010 | [轻量版交付](releases/0.1.0-preview-lite.md)已完成便携包、扩展包、两档桌面测量及回退验证。[历史安装器与资源矩阵](validation/TASK-009.md)另列。Q-010、完整资源矩阵及人工验收仍待完成 |
 
 状态仅用 TODO / READY / IN_PROGRESS / BLOCKED / DONE。开始任务才标 IN_PROGRESS；有真实证据且满足本任务完成条件才 DONE。需要真实宿主集成的任务不能靠单元测试提前完成。依赖不满足保持 TODO，有具体外部阻碍且已无法在范围内解决才 BLOCKED 并写解除条件。不要在 WORKLOG 复制另一张任务状态表。
 
