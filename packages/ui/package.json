@@ -1,6 +1,6 @@
 {
   "name": "@keyroam/ui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,5 +12,6 @@
   "dependencies": {
     "@keyroam/core": "workspace:*",
     "@keyroam/vault": "workspace:*"
-  }
+  },
+  "license": "MIT"
 }

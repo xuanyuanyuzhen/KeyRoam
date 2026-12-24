@@ -16,20 +16,3 @@ keyroam-data/
 *.pfx
 *.p12
 *.key
-
-# AOCI agent host integration (machine-bound; do not commit)
-.codex/
-.aoci/
-AGENTS.md
-aoci.txt
-aoci.meta.txt
-aoci.code.txt
-.gitattributes
-
-# Local-only process docs, AI notes and prototype experiments (kept on disk only)
-.local-only/
-docs/
-experiments/
-tests/
-DESIGN.md
-WORKLOG.md

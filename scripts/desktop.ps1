@@ -1,8 +1,10 @@
 param([ValidateSet('build','dev','check','test','prepare')][string]$Action = 'build')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$env:CARGO_HOME = Join-Path $projectRoot '.tools\cargo'
-$env:RUSTUP_HOME = Join-Path $projectRoot '.tools\rustup'
+$localCargo = Join-Path $projectRoot '.tools\cargo'
+$localRustup = Join-Path $projectRoot '.tools\rustup'
+if (Test-Path -LiteralPath $localCargo) { $env:CARGO_HOME = $localCargo }
+if (Test-Path -LiteralPath $localRustup) { $env:RUSTUP_HOME = $localRustup }
 $env:CARGO_TARGET_DIR = Join-Path $projectRoot '.tools\target'
 $taskTemp = Join-Path $projectRoot '.tools\tmp'
 New-Item -ItemType Directory -Force -Path $taskTemp | Out-Null
