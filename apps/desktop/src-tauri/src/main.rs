@@ -17,7 +17,7 @@ fn desktop_settings(
     window: tauri::WebviewWindow,
     close_to_bookmark: Option<bool>,
     autostart: Option<bool>,
-) -> store::StoreResult<(bool, bool)> {
+) -> store::StoreResult<(bool, bool, String)> {
     trusted(&window)?;
     let state = window.state::<desktop::Desktop>();
     if let Some(value) = autostart {
@@ -29,6 +29,7 @@ fn desktop_settings(
     Ok((
         state.close_to_bookmark.load(Ordering::SeqCst),
         autostart::enabled()?,
+        state.data_dir(),
     ))
 }
 #[tauri::command]
@@ -37,9 +38,32 @@ fn desktop_expand(window: tauri::WebviewWindow) -> store::StoreResult<()> {
     desktop::expand(&window).map_err(|_| "IO_FAILED")
 }
 #[tauri::command]
-fn desktop_peek(window: tauri::WebviewWindow, extended: bool) -> store::StoreResult<bool> {
+fn desktop_peek(
+    window: tauri::WebviewWindow,
+    extended: bool,
+    scale: f64,
+) -> store::StoreResult<f64> {
     trusted(&window)?;
-    desktop::peek(&window, extended).map_err(|_| "IO_FAILED")
+    desktop::peek(&window, extended, scale).map_err(|_| "IO_FAILED")
+}
+#[tauri::command]
+fn desktop_drag_bookmark(
+    window: tauri::WebviewWindow,
+    delta_y: f64,
+    scale: f64,
+) -> store::StoreResult<f64> {
+    trusted(&window)?;
+    desktop::drag_bookmark(&window, delta_y, scale).map_err(|_| "IO_FAILED")
+}
+#[tauri::command]
+fn desktop_save_bookmark_position(window: tauri::WebviewWindow) -> store::StoreResult<()> {
+    trusted(&window)?;
+    desktop::save_bookmark_position(&window)
+}
+#[tauri::command]
+fn desktop_focus_search(window: tauri::WebviewWindow) -> store::StoreResult<()> {
+    trusted(&window)?;
+    window.set_focus().map_err(|_| "IO_FAILED")
 }
 #[tauri::command]
 fn desktop_ready(window: tauri::WebviewWindow) -> store::StoreResult<bool> {
@@ -229,14 +253,34 @@ fn runtime_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+fn resolve_data_root(
+    exe_dir: &std::path::Path,
+    override_dir: Option<std::ffi::OsString>,
+    local_app_data: Option<std::ffi::OsString>,
+) -> std::path::PathBuf {
+    if let Some(custom) = override_dir.filter(|value| !value.is_empty()) {
+        return std::path::PathBuf::from(custom);
+    }
+    let portable = exe_dir.join("keyroam-data");
+    if exe_dir.join("portable.flag").exists() || portable.exists() {
+        return portable;
+    }
+    if let Some(base) = local_app_data.filter(|value| !value.is_empty()) {
+        return std::path::PathBuf::from(base).join("KeyRoam");
+    }
+    portable
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let executable = std::env::current_exe()?;
-            let root = executable
-                .parent()
-                .ok_or("Missing application directory")?
-                .join("keyroam-data");
+            let exe_dir = executable.parent().ok_or("Missing application directory")?;
+            let root = resolve_data_root(
+                exe_dir,
+                std::env::var_os("KEYROAM_DATA_DIR"),
+                std::env::var_os("LOCALAPPDATA"),
+            );
             let store = store::Store::new(root.join("vault")).map_err(std::io::Error::other)?;
             let instance = store.instance_lock().map_err(std::io::Error::other)?;
             app.manage(Storage {
@@ -298,8 +342,65 @@ fn main() {
             desktop_settings,
             desktop_expand,
             desktop_peek,
+            desktop_drag_bookmark,
+            desktop_save_bookmark_position,
+            desktop_focus_search,
             desktop_ready
         ])
         .run(tauri::generate_context!())
         .expect("KeyRoam runtime failed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(label: &str) -> std::path::PathBuf {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "keyroam-root-{label}-{}-{unique}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn resolves_stable_user_dir_by_default_and_preserves_portable_mode() {
+        let exe_dir = temp_dir("default");
+        let local = temp_dir("local");
+        assert_eq!(
+            resolve_data_root(&exe_dir, None, Some(OsString::from(&local))),
+            local.join("KeyRoam")
+        );
+        let custom = temp_dir("custom");
+        assert_eq!(
+            resolve_data_root(
+                &exe_dir,
+                Some(OsString::from(&custom)),
+                Some(OsString::from(&local))
+            ),
+            custom
+        );
+        std::fs::write(exe_dir.join("portable.flag"), b"").unwrap();
+        assert_eq!(
+            resolve_data_root(&exe_dir, None, Some(OsString::from(&local))),
+            exe_dir.join("keyroam-data")
+        );
+        let legacy_dir = temp_dir("legacy");
+        std::fs::create_dir_all(legacy_dir.join("keyroam-data")).unwrap();
+        assert_eq!(
+            resolve_data_root(&legacy_dir, None, Some(OsString::from(&local))),
+            legacy_dir.join("keyroam-data")
+        );
+        let _ = std::fs::remove_dir_all(exe_dir);
+        let _ = std::fs::remove_dir_all(local);
+        let _ = std::fs::remove_dir_all(custom);
+        let _ = std::fs::remove_dir_all(legacy_dir);
+    }
 }

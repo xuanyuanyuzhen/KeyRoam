@@ -9,8 +9,9 @@ import { mountBookmark } from './bookmark';
 const root = document.querySelector<HTMLElement>('#app')!;
 try {
   const version = await invoke<string>('runtime_version');
-  mountBookmark();
-  mountVault(root, new DesktopClient(), 'desktop', version);
+  const client = new DesktopClient();
+  mountBookmark(client);
+  mountVault(root, client, 'desktop', version);
 } catch {
   root.textContent = '桌面运行环境未连接，请通过 KeyRoam 应用打开。';
 }

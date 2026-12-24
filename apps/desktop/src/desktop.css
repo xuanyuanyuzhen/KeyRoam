@@ -49,7 +49,7 @@
 .sidebar-bottom button { width: 100%; text-align: left; background: transparent; border-color: transparent; font-size: 12px; }
 .sidebar-bottom .nav-lock { font-size: 14px; border-color: var(--line); }
 .sidebar-bottom .controls button { color: var(--muted); }
-.vault-state { color: var(--muted); font-size: 12px; margin: 0 4px 12px; }
+.vault-state { color: var(--muted); font-size: 11.5px; margin: 0 2px 12px; white-space: nowrap; }
 .vault-state::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin: 0 7px 2px 0; }
 .vault-state.unlocked::before { background: var(--accent); }
 .desktop-content { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
@@ -59,9 +59,10 @@
   z-index: 1;
   inset: 0 auto auto 0;
   width: 40%;
-  height: 3px;
-  border-radius: 100%;
-  background: linear-gradient(90deg, transparent, var(--gleam-tail) 28%, var(--gleam-core) 64%, transparent);
+  height: 1.5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, var(--gleam-tail) 26%, var(--gleam-core) 62%, transparent);
+  opacity: .86;
   pointer-events: none;
   animation: desktop-gleam 3.6s ease-in-out infinite alternate;
 }
@@ -96,7 +97,7 @@
 .desktop-app .account-browser { min-height: 0; padding: 18px 16px 0 0; border-right: 1px solid var(--divider); }
 .desktop-app .search, .desktop-app .pager { flex: none; }
 .desktop-app .account-list { flex: 1; max-height: none; min-height: 0; }
-.desktop-app .account-row { padding: 9px 10px; }
+.desktop-app .account-row { padding: 9px 10px 9px 12px; }
 .desktop-app .account-row:not([aria-current]):hover { background: var(--surface); }
 .desktop-app .account-detail { min-height: 0; padding: 24px 0 20px 24px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .desktop-app .account-detail .entry-heading button { padding-inline: 14px; font-size: 12px; }

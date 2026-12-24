@@ -12,6 +12,7 @@ export class DesktopClient implements VaultApi {
   private vault = new Vault(new DesktopStore(), undefined, this.directory.read);
   private runner = new KdfRunner();
   private event: (event: string) => void = () => {};
+  private extraEvents = new Set<(event: string) => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private ticket: string | undefined;
   private operation = 0;
@@ -28,25 +29,27 @@ export class DesktopClient implements VaultApi {
     void listen<string>('desktop-mode', event => {
       const collapsed = event.payload === 'bookmark';
       document.documentElement.dataset.desktopMode = collapsed ? 'bookmark' : 'expanded';
-      this.cancel(); this.event(collapsed ? 'collapsed' : 'expanded');
+      this.cancel(); this.emit(collapsed ? 'collapsed' : 'expanded');
     }).then(() => invoke<boolean>('desktop_ready')).then(collapsed => {
-      if (collapsed) { document.documentElement.dataset.desktopMode = 'bookmark'; this.event('collapsed'); }
+      if (collapsed) { document.documentElement.dataset.desktopMode = 'bookmark'; this.emit('collapsed'); }
     });
-    void listen('desktop-lock', () => { this.cancel(); this.vault.lock(); this.event('locked'); });
+    void listen('desktop-lock', () => { this.cancel(); this.vault.lock(); this.emit('locked'); });
   }
   onEvent(handler: (event: string) => void) { this.event = handler; }
+  subscribe(handler: (event: string) => void) { this.extraEvents.add(handler); return () => { this.extraEvents.delete(handler); }; }
+  private emit(event: string) { this.event(event); for (const handler of [...this.extraEvents]) handler(event); }
   private schedule() {
     clearTimeout(this.timer);
     const expiry = this.vault.sessionExpiresAt();
     if (expiry !== null) {
-      this.timer = setTimeout(() => { this.cancel(); this.vault.lock(); void invoke('vault_activity', { active: false }); this.event('locked'); }, Math.max(0, expiry - Date.now()));
+      this.timer = setTimeout(() => { this.cancel(); this.vault.lock(); void invoke('vault_activity', { active: false }); this.emit('locked'); }, Math.max(0, expiry - Date.now()));
     }
   }
   async call<T = unknown>(method: string, args: Record<string, unknown> = {}): Promise<T> {
     try {
       if (method === 'desktop.settings') {
-        const [closeToBookmark, autostart] = await invoke<[boolean, boolean]>('desktop_settings', args);
-        return { closeToBookmark, autostart } as T;
+        const [closeToBookmark, autostart, dataDir] = await invoke<[boolean, boolean, string]>('desktop_settings', args);
+        return { closeToBookmark, autostart, dataDir } as T;
       }
       if (!['status', 'lock'].includes(method)) { clearTimeout(this.memoryTimer); await invoke('vault_activity', { active: true }); }
       if (method === 'lock') this.cancel();
@@ -56,7 +59,7 @@ export class DesktopClient implements VaultApi {
       if (method !== 'lock') this.idleMemory();
       return result as T;
     } catch (error) {
-      if (error instanceof VaultError && ['LOCKED', 'EXPIRED'].includes(error.code)) this.event('locked');
+      if (error instanceof VaultError && ['LOCKED', 'EXPIRED'].includes(error.code)) this.emit('locked');
       throw error;
     }
   }

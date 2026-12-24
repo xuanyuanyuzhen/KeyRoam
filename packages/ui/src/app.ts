@@ -17,7 +17,9 @@ const node = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', classNam
 const button = (text: string, action: () => void, className = '') => { const b = node('button', text, className); b.type = 'button'; b.onclick = action; return b; };
 function input(label: string, value = '', type = 'text') {
   const wrap = node('label', '', 'field'); wrap.append(node('span', label));
-  const control = node('input'); control.type = type; control.value = value; control.autocomplete = 'off'; control.spellcheck = false; control.setAttribute('aria-label', label); wrap.append(control); return { wrap, control };
+  const control = node('input'); control.type = type; control.value = value; control.autocomplete = 'off'; control.spellcheck = false; control.setAttribute('aria-label', label);
+  if (type === 'password') control.classList.add('password-field');
+  wrap.append(control); return { wrap, control };
 }
 const err = (e: unknown) => messages[(e as { code?: string })?.code ?? ''] ?? '操作未完成，请重试。';
 
@@ -58,14 +60,23 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
   };
   selectPage('vault');
   const syncSidebar = (unlocked: boolean, label: string) => {
+    document.documentElement.dataset.vaultState = unlocked ? 'unlocked' : 'locked';
     if (!unlocked) selectPage('vault');
     if (sidebarSettings) sidebarSettings.hidden = !unlocked;
     if (sidebarLock) sidebarLock.hidden = !unlocked;
     const stateLabel = root.querySelector('.vault-state');
     if (stateLabel) { stateLabel.textContent = `本机密码库 · ${label}`; stateLabel.classList.toggle('unlocked', unlocked); }
   };
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   const tell = (message: string) => {
+    clearTimeout(noticeTimer);
+    delete notice.dataset.fading;
     notice.textContent = message;
+    if (message && !stage.classList.contains('gate')) {
+      noticeTimer = setTimeout(() => {
+        notice.dataset.fading = 'true';
+      }, 3200);
+    }
     if (dialog) { let alert = dialog.querySelector<HTMLElement>('.dialog-notice'); if (!alert) { alert = node('p', '', 'dialog-notice'); alert.setAttribute('role', 'alert'); dialog.append(alert); } alert.textContent = message; }
   };
   const endDialog = () => {
@@ -247,6 +258,21 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     pager.onsubmit = e => { e.preventDefault(); turn(pageInput.valueAsNumber); };
     pager.append(back, pageInput, pages, next);
     browser.append(search.wrap, list, pager); layout.append(browser, detail); stage.append(layout);
+    browser.addEventListener('keydown', e => {
+      if (dialog || e.isComposing || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.tagName === 'INPUT' && target !== search.control) return;
+      const items = [...list.querySelectorAll<HTMLButtonElement>('.account-row')];
+      if (!items.length) return;
+      e.preventDefault();
+      const index = items.findIndex(item => item.getAttribute('aria-current') === 'true');
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const nextIndex = index < 0 ? (step > 0 ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, index + step));
+      const nextItem = items[nextIndex]!;
+      nextItem.click();
+      nextItem.scrollIntoView({ block: 'nearest' });
+      if (target !== search.control) nextItem.focus({ preventScroll: true });
+    });
 
     let searchRevision = 0;
     function turn(page: number) {
@@ -494,7 +520,7 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     void loadDesktopSettings(desktop).catch(e => { if (desktop.isConnected) tell(err(e)); });
   }
   async function loadDesktopSettings(desktop: HTMLElement) {
-    const settings = await api.call<{ closeToBookmark: boolean; autostart: boolean }>('desktop.settings');
+    const settings = await api.call<{ closeToBookmark: boolean; autostart: boolean; dataDir?: string }>('desktop.settings');
     if (!desktop.isConnected) return;
     const close = node('label', '', 'field'), choice = node('select');
     choice.setAttribute('aria-label', '点击窗口关闭按钮');
@@ -504,7 +530,13 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
     choice.value = settings.closeToBookmark ? 'bookmark' : 'exit'; close.append(node('span', '点击窗口关闭按钮'), choice);
     const startup = node('label', '', 'desktop-check'), check = node('input');
     check.type = 'checkbox'; check.checked = settings.autostart; startup.append(check, node('span', '开机自启为书签'));
-    desktop.append(close, startup, node('p', '右键系统托盘图标可锁定密码库或退出程序。', 'hint'), button('保存桌面设置', () => void guarded(async () => {
+    desktop.append(close, startup, node('p', '按住右侧书签可上下拖动位置；右键系统托盘图标可锁定密码库或退出程序。', 'hint'));
+    if (settings.dataDir) {
+      const dataPath = node('p', `数据目录：${settings.dataDir}`, 'hint data-dir');
+      dataPath.title = settings.dataDir;
+      desktop.append(dataPath);
+    }
+    desktop.append(button('保存桌面设置', () => void guarded(async () => {
       await api.call('desktop.settings', { closeToBookmark: choice.value === 'bookmark', autostart: check.checked });
       if (desktop.isConnected) tell('桌面设置已保存。');
     })));
@@ -584,6 +616,7 @@ export function mountVault(root: HTMLElement, api: VaultApi, platform: 'extensio
           if (key === 'password') {
             const secret = node('input');
             secret.type = 'password';
+            secret.className = 'password-field';
             secret.readOnly = true;
             secret.value = value;
             secret.setAttribute('aria-label', label + '密码');

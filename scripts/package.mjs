@@ -20,6 +20,7 @@ function assertGeneratedPath(folder) {
 }
 await mkdir(path.join(destination, 'desktop'), { recursive: true });
 await cp(path.join(root, '.tools/artifacts/keyroam.exe'), path.join(destination, 'desktop/KeyRoam.exe'));
+await writeFile(path.join(destination, 'desktop/portable.flag'), '');
 await cp(path.join(root, 'USER-GUIDE.md'), path.join(destination, '使用说明.md'));
 const notices = [];
 for (const entry of await readdir(path.join(root, 'node_modules/.pnpm'), { withFileTypes: true })) {
@@ -55,7 +56,7 @@ await cp(path.join(destination, 'DEPENDENCIES.json'), path.join(destination, 'ex
 execFileSync(path.join(root, '.tools/nsis/nsis-3.13/makensis.exe'), ['-V2', '-INPUTCHARSET', 'UTF8', path.join(root, 'scripts/installer.nsi')], { windowsHide: true, stdio: 'inherit', cwd: path.join(root, 'scripts'), env: { ...process.env, TEMP: path.join(root, '.tools/tmp'), TMP: path.join(root, '.tools/tmp') } });
 for (const name of ['extension', 'desktop']) {
   // Never archive runtime data if the user has already run the preview executable.
-  const files = name === 'desktop' ? ['KeyRoam.exe', 'KeyRoam-使用说明.md', 'KeyRoam-THIRD-PARTY.md', 'KeyRoam-LICENSES.txt', 'KeyRoam-DEPENDENCIES.json'].map(file => path.join(destination, name, file)) : [path.join(destination, name)];
+  const files = name === 'desktop' ? ['KeyRoam.exe', 'portable.flag', 'KeyRoam-使用说明.md', 'KeyRoam-THIRD-PARTY.md', 'KeyRoam-LICENSES.txt', 'KeyRoam-DEPENDENCIES.json'].map(file => path.join(destination, name, file)) : [path.join(destination, name)];
   const quote = value => `'${value.replaceAll("'", "''")}'`;
   execFileSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -LiteralPath ${files.map(quote).join(',')} -DestinationPath ${quote(path.join(destination, `KeyRoam-${name}-0.1.0-preview.zip`))} -Force`], { windowsHide: true });
 }

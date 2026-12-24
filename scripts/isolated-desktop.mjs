@@ -8,6 +8,8 @@ export async function isolatedDesktop(root, artifact, label, { resident = false 
   await mkdir(folder, { recursive: true });
   const executable = path.join(folder, 'keyroam.exe');
   await copyFile(path.join(root, artifact), executable);
+  // Keep automated test instances strictly isolated from the user's shared local data directory.
+  await writeFile(path.join(folder, 'portable.flag'), '');
   // Existing close/exit tests explicitly choose the user-configurable direct-exit policy.
   if (!resident) {
     await mkdir(path.join(folder, 'keyroam-data'), { recursive: true });
