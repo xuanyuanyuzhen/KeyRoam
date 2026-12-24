@@ -75,18 +75,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/vault
 
-  experiments/risk:
-    dependencies:
-      '@keyroam/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@keyroam/crypto':
-        specifier: workspace:*
-        version: link:../../packages/crypto
-      libsodium-wrappers-sumo:
-        specifier: 0.8.4
-        version: 0.8.4
-
   packages/core: {}
 
   packages/crypto:

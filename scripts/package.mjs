@@ -20,7 +20,7 @@ function assertGeneratedPath(folder) {
 }
 await mkdir(path.join(destination, 'desktop'), { recursive: true });
 await cp(path.join(root, '.tools/artifacts/keyroam.exe'), path.join(destination, 'desktop/KeyRoam.exe'));
-await cp(path.join(root, 'docs/USER-GUIDE.md'), path.join(destination, '使用说明.md'));
+await cp(path.join(root, 'USER-GUIDE.md'), path.join(destination, '使用说明.md'));
 const notices = [];
 for (const entry of await readdir(path.join(root, 'node_modules/.pnpm'), { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
@@ -36,8 +36,8 @@ for (const entry of await readdir(path.join(root, 'node_modules/.pnpm'), { withF
     }
   }; await walk(modules);
 }
-await writeFile(path.join(destination, 'DEPENDENCIES.json'), JSON.stringify({ javascript: notices, rust: 'See Cargo.lock and docs/THIRD-PARTY.md; no project open-source license selected.' }, null, 2));
-await cp(path.join(root, 'docs/THIRD-PARTY.md'), path.join(destination, 'THIRD-PARTY.md'));
+await writeFile(path.join(destination, 'DEPENDENCIES.json'), JSON.stringify({ javascript: notices, rust: 'See Cargo.lock and THIRD-PARTY.md; no project open-source license selected.' }, null, 2));
+await cp(path.join(root, 'THIRD-PARTY.md'), path.join(destination, 'THIRD-PARTY.md'));
 execFileSync('E:/anaconda3/python.exe', [path.join(root, 'scripts/licenses.py')], { windowsHide: true, stdio: 'inherit' });
 await cp(path.join(destination, 'KeyRoam-LICENSES.txt'), path.join(destination, 'desktop/KeyRoam-LICENSES.txt'));
 await cp(path.join(destination, 'RUST-DEPENDENCIES.json'), path.join(destination, 'desktop/KeyRoam-DEPENDENCIES.json'));

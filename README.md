@@ -4,7 +4,7 @@ KeyRoam 是本地密码管理工具，提供 Windows 桌面程序和 Chrome、Ed
 
 ## 0.1.0 轻量预览版
 
-当前为未签名预览，建议先用虚构账号体验。[版本说明](docs/releases/0.1.0-preview-lite.md) · [使用与回退](docs/USER-GUIDE.md) · [测试结果](docs/validation/UI-LITE-V1.md)
+当前为未签名预览，建议先用虚构账号体验。[使用与回退指南](USER-GUIDE.md) · [第三方依赖说明](THIRD-PARTY.md)
 
 - 在密码库中按 `Ctrl+K` 搜索。每页最多显示 24 条，输入页码后按回车跳转。从设置返回会恢复搜索和选中的账号。
 - 默认关闭窗口后，右侧浮签显示 **K**。鼠标移入显示 **Key**，点击后恢复主窗口。仅浮签置顶。可在托盘菜单退出，或在设置中将关闭行为改为直接退出。自启默认关闭。
@@ -14,7 +14,7 @@ KeyRoam 是本地密码管理工具，提供 Windows 桌面程序和 Chrome、Ed
 
 ## 开发
 
-需要 Node 22.20.0、pnpm 10.23.0；桌面另需 Rust MSVC、Microsoft C++ Build Tools 与 WebView2。版本和真实结果见 [环境验证](docs/validation/TASK-001.md)。
+需要 Node 22.20.0、pnpm 10.23.0；桌面另需 Rust MSVC、Microsoft C++ Build Tools 与 WebView2。
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -27,4 +27,4 @@ pnpm dev:desktop
 
 桌面构建产物位于 `.tools/artifacts/keyroam.exe`。`node scripts/package.mjs` 会写入原 `release/0.1.0-preview/` 并生成 NSIS 安装器。需要保留旧版时，请使用独立可写目录试运行构建产物。轻量预览版只提供便携包和扩展包。
 
-v1 文件协议已按独立向量冻结。当前验证范围和待验收项见[任务状态](docs/tasks.md)。
+v1 文件协议已按独立向量冻结。

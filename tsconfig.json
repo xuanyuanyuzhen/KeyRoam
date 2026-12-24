@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "types": ["node", "chrome", "vite/client"]
   },
-  "include": ["apps/**/*.ts", "packages/**/*.ts", "experiments/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
+  "include": ["apps/**/*.ts", "packages/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
   "exclude": ["**/node_modules", "**/dist", "**/target"]
 }
