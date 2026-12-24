@@ -4,6 +4,8 @@ KeyRoam 是本地密码管理工具，提供 Windows 桌面程序和 Chrome、Ed
 
 ## 0.2.0 预览版
 
+**下载地址**：[GitHub Releases · v0.2.0](https://github.com/xuanyuanyuzhen/KeyRoam/releases/tag/v0.2.0)（桌面便携 ZIP、扩展 ZIP 和安装器）
+
 当前为未签名预览，建议先用虚构账号体验。[使用与回退指南](USER-GUIDE.md) · [第三方依赖说明](THIRD-PARTY.md)
 
 - **桌面薄荷浮签**：默认关闭窗口（或托盘菜单“收起为书签”）后，程序收起为屏幕右缘的薄荷色小标签，显示当前账号数（锁定时显示锁图标）。标签支持上下拖动并记住位置；点最小化按钮仍会进入任务栏。
