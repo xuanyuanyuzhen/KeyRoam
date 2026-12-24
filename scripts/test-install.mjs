@@ -17,7 +17,7 @@ const install = () => execFileSync(installer, ['/S', `/D=${folder}`], { windowsH
 install();
 const executable = path.join(folder, 'KeyRoam.exe');
 assert.deepEqual(await readFile(executable), await readFile(path.join(root, '.tools/artifacts/keyroam.exe')));
-const fixture = JSON.parse(await readFile(path.join(root, 'tests/fixtures/v1.json'), 'utf8'));
+const fixture = JSON.parse(await readFile(path.join(root, '.local-only/tests/fixtures/v1.json'), 'utf8'));
 const vault = path.join(folder, 'keyroam-data/vault/current'); await mkdir(path.dirname(vault), { recursive: true });
 await writeFile(vault, Buffer.from(fixture.fileHex, 'hex'));
 install(); assert.deepEqual(await readFile(vault), Buffer.from(fixture.fileHex, 'hex'));

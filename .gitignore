@@ -30,5 +30,6 @@ aoci.code.txt
 .local-only/
 docs/
 experiments/
+tests/
 DESIGN.md
 WORKLOG.md

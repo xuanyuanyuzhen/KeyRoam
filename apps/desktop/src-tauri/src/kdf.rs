@@ -60,7 +60,7 @@ mod tests {
 
     #[test]
     fn independent_vector_and_cancelled_operation_never_publishes_key() {
-        // Independent libargon2 fixture: tests/fixtures/v1.json. Preserve spaces and U+0301.
+        // Independent libargon2 fixture vector; preserve spaces and U+0301.
         let password = " KeyRoam 测试 e\u{0301} passphrase ";
         let input = || {
             let mut bytes: Vec<u8> = (0..16).collect();
