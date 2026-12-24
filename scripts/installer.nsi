@@ -1,8 +1,11 @@
 Unicode true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-Name "KeyRoam 0.1.0 Preview"
-OutFile "..\release\0.1.0-preview\KeyRoam-setup-0.1.0-preview.exe"
+!ifndef APP_VERSION
+  !define APP_VERSION "0.2.0"
+!endif
+Name "KeyRoam ${APP_VERSION}"
+OutFile "..\release\${APP_VERSION}\KeyRoam-setup-${APP_VERSION}.exe"
 InstallDir "$LOCALAPPDATA\KeyRoam\app"
 InstallDirRegKey HKCU "Software\KeyRoam" "InstallDir"
 !include "MUI2.nsh"
@@ -15,11 +18,11 @@ InstallDirRegKey HKCU "Software\KeyRoam" "InstallDir"
 
 Section "KeyRoam"
   SetOutPath "$INSTDIR"
-  File "..\release\0.1.0-preview\desktop\KeyRoam.exe"
-  File "..\release\0.1.0-preview\desktop\KeyRoam-使用说明.md"
-  File "..\release\0.1.0-preview\desktop\KeyRoam-THIRD-PARTY.md"
-  File "..\release\0.1.0-preview\desktop\KeyRoam-LICENSES.txt"
-  File "..\release\0.1.0-preview\desktop\KeyRoam-DEPENDENCIES.json"
+  File "..\release\${APP_VERSION}\desktop\KeyRoam.exe"
+  File "..\release\${APP_VERSION}\desktop\KeyRoam-使用说明.md"
+  File "..\release\${APP_VERSION}\desktop\KeyRoam-THIRD-PARTY.md"
+  File "..\release\${APP_VERSION}\desktop\KeyRoam-LICENSES.txt"
+  File "..\release\${APP_VERSION}\desktop\KeyRoam-DEPENDENCIES.json"
   WriteRegStr HKCU "Software\KeyRoam" "InstallDir" "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall-KeyRoam.exe"
 SectionEnd

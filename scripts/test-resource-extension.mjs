@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 const entryCount = Number(process.argv[2] ?? 1000);
 assert.ok([100, 1000, 10000].includes(entryCount), 'Choose 100, 1000, or 10000 entries');
 const lite = process.argv.includes('--lite');
-const release = lite ? '0.1.0-preview-lite' : '0.1.0-preview';
+const release = lite ? '0.1.0-preview-lite' : JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version;
 const root = path.resolve(import.meta.dirname, '..');
 const output = path.join(root, 'output/resources', lite ? `lite-extension-${entryCount}` : entryCount === 1000 ? 'extension' : `extension-${entryCount}`);
 await mkdir(output, { recursive: true });

@@ -1,11 +1,13 @@
 """Collect notices from the exact locally resolved packages. No remote uploads."""
 import json
+import sys
 import shutil
 import tomllib
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-output = root / 'release' / '0.1.0-preview'
+release_name = sys.argv[1] if len(sys.argv) > 1 else json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
+output = root / 'release' / release_name
 notice_dir = output / 'LICENSES'
 notice_dir.mkdir(parents=True, exist_ok=True)
 registry = root / '.tools' / 'cargo' / 'registry' / 'src' / 'index.crates.io-1949cf8c6b5b557f'

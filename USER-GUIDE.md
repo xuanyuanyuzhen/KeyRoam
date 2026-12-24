@@ -1,16 +1,16 @@
-# KeyRoam 0.1.0 预览版使用说明
+# KeyRoam 0.2.0 预览版使用说明
 
 本版提供 Windows 便携程序和 Chrome / Edge 扩展，未签名、未上架。建议先用虚构账号体验。网站功能适用于普通 HTTPS 顶层可见表单，不支持 iframe、Shadow DOM、验证码、Passkey 或系统弹窗。
 
 ## 启动与切换版本
 
-**桌面版**　将桌面 ZIP 完整解压到有写入权限的新文件夹，双击 `KeyRoam.exe`（ZIP 内附带空标记文件 `portable.flag`，请勿删除）。如果使用项目内的本地交付，程序位于 `release/0.1.0-preview/desktop/`。运行需要 WebView2。便携模式下密码库和 WebView2 资料保存在程序旁的 `keyroam-data` 目录内。移动便携版时先从托盘退出，再移动整个目录。安装器版本默认把程序装在 `%LOCALAPPDATA%\KeyRoam\app`，密码库保存在 `%LOCALAPPDATA%\KeyRoam`。
+**桌面版**　将桌面 ZIP 完整解压到有写入权限的新文件夹，双击 `KeyRoam.exe`（ZIP 内附带空标记文件 `portable.flag`，请勿删除）。如果使用项目内的本地交付，程序位于 `release/0.2.0/desktop/`。运行需要 WebView2。便携模式下密码库和 WebView2 资料保存在程序旁的 `keyroam-data` 目录内。移动便携版时先从托盘退出，再移动整个目录。安装器版本默认把程序装在 `%LOCALAPPDATA%\KeyRoam\app`，密码库保存在 `%LOCALAPPDATA%\KeyRoam`。
 
-**浏览器扩展**　解压扩展 ZIP，在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择“加载已解压的扩展程序”，选中含 `manifest.json` 的文件夹。本地交付对应 `release/0.1.0-preview/extension/`。扩展数据随浏览器配置保存，若配置在 C 盘，数据也将写到 C 盘。建议用独立浏览器配置试用。保留原扩展和原配置，切回时停用试用版。卸载可能导致本地数据丢失。
+**浏览器扩展**　解压扩展 ZIP，在 Chrome 或 Edge 的扩展管理页开启开发者模式，选择“加载已解压的扩展程序”，选中含 `manifest.json` 的文件夹。本地交付对应 `release/0.2.0/extension/`。扩展数据随浏览器配置保存，若配置在 C 盘，数据也将写到 C 盘。建议用独立浏览器配置试用。保留原扩展和原配置，切回时停用试用版。卸载可能导致本地数据丢失。
 
-**切回旧版**　新目录首次启动时会提示创建密码库。各目录的库独立，记录不会自动合并。若要保留新记录，先从轻量版导出加密文件。从托盘退出后启动旧版，再按需预览导入。本地旧程序位于 `release/0.1.0-preview/desktop/`。
+**切回旧版**　新目录首次启动时会提示创建密码库。各目录的库独立，记录不会自动合并。若要保留新记录，先从轻量版导出加密文件。从托盘退出后启动旧版，再按需预览导入。本地旧版轻量预览程序位于 `release/0.1.0-preview-lite/desktop/`（`0.1.0` 版本）。
 
-**在原目录升级**　先导出加密备份，完全退出程序，另存旧版 EXE 后只替换 `KeyRoam.exe`，保留整个 `keyroam-data`。回退时同样先退出，再换回旧 EXE。更换程序不会撤销已保存的账号修改。如需使用安装器，可运行 `release/0.1.0-preview/KeyRoam-setup-0.1.0-preview.exe`（安装版使用系统用户目录下的密码库）。
+**在原目录升级**　先导出加密备份，完全退出程序，另存旧版 EXE 后只替换 `KeyRoam.exe`，保留整个 `keyroam-data`。回退时同样先退出，再换回旧 EXE。更换程序不会撤销已保存的账号修改。如需使用安装器，可运行 `release/0.2.0/KeyRoam-setup-0.2.0.exe`（安装版使用系统用户目录下的密码库）。
 
 ## 第一次使用
 

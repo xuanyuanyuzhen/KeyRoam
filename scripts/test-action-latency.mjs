@@ -68,7 +68,7 @@ try {
     const context = await chromium.launchPersistentContext(path.join(root, '.test-data', `latency-${channel}-${Date.now()}`), { channel, headless: false, ignoreDefaultArgs: ['--disable-extensions'], args: ['--enable-unsafe-extension-debugging'], viewport: { width: 1000, height: 760 }, acceptDownloads: true });
     try {
       const cdp = await context.browser().newBrowserCDPSession();
-      const { id } = await cdp.send('Extensions.loadUnpacked', { path: path.join(root, 'release/0.1.0-preview/extension') });
+      const { id } = await cdp.send('Extensions.loadUnpacked', { path: path.join(root, 'release', JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version, 'extension') });
       const page = await context.newPage(); await page.goto(`chrome-extension://${id}/index.html`);
       await page.getByLabel('主密码', { exact: true }).fill(password); await page.getByLabel('再次输入主密码').fill(password);
       await page.getByRole('button', { name: '创建密码库', exact: true }).click();

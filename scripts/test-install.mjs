@@ -8,7 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const root = path.resolve(import.meta.dirname, '..');
-const installer = path.join(root, 'release/0.1.0-preview/KeyRoam-setup-0.1.0-preview.exe');
+const appVersion = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version;
+const installer = path.join(root, 'release', appVersion, `KeyRoam-setup-${appVersion}.exe`);
 const folder = path.join(root, '.test-data', `install-${Date.now()}`), output = path.join(root, 'output/install');
 const env = { ...process.env, TEMP: path.join(root, '.tools/tmp'), TMP: path.join(root, '.tools/tmp') };
 await mkdir(folder, { recursive: true }); await mkdir(output, { recursive: true });
